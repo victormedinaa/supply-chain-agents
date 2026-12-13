@@ -1,0 +1,6 @@
+name: smoke
+seed: 0
+output_dir: runs
+chain:
+  hub_island: Gran Canaria
+  destination_island: Fuerteventura
