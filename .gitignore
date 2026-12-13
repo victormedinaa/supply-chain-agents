@@ -84,7 +84,7 @@ Thumbs.db
 # Project specific
 *.log
 logs/
-checkpoints/
+.checkpoints/
 data/raw/
 data/processed/
 .secrets/
