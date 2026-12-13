@@ -1,0 +1,15 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it using these metadata."
+type: software
+title: "bullwhip-bench: the bullwhip effect in a doubly insular Canary Islands supply chain"
+authors:
+  - family-names: Medina
+    given-names: Victor
+version: 0.1.0
+license: MIT
+repository-code: "https://github.com/victormedinaa/supply-chain-agents"
+keywords:
+  - bullwhip effect
+  - inventory control
+  - supply chain simulation
+  - Canary Islands
