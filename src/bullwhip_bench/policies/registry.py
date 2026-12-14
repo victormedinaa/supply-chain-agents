@@ -1,0 +1,140 @@
+"""Named policies and policies loaded from an import path ``module:Class``.
+
+A registry entry builds a policy from the context and a parameter array of
+shape (E, d). Tunable entries also give a starting point of shape (d,) for
+:func:`bullwhip_bench.tuning.tune`; untuned entries have ``d = 0``.
+"""
+
+import importlib
+from collections.abc import Callable
+from dataclasses import dataclass
+
+import numpy as np
+
+from bullwhip_bench.policies.classical import (
+    BaseStock,
+    FloatArray,
+    ForecastOrderUpTo,
+    InformationRegime,
+    RandomWithinBounds,
+    ReorderPointOrderUpTo,
+    StermanHeuristic,
+)
+from bullwhip_bench.policies.protocol import Policy, PolicyContext
+
+DAYS_PER_WEEK = 7
+SAFETY_DAYS = 1.0
+
+PolicyBuilder = Callable[[PolicyContext, FloatArray], Policy]
+StartingPoint = Callable[[PolicyContext], FloatArray]
+
+
+class UnknownPolicyError(LookupError):
+    """Raised when a policy name is neither registered nor an importable ``module:Class``."""
+
+
+@dataclass(frozen=True)
+class PolicySpec:
+    """How to build one policy and, if tunable, where its tuning starts."""
+
+    name: str
+    summary: str
+    build: PolicyBuilder
+    starting_point: StartingPoint | None = None
+
+    @property
+    def tunable(self) -> bool:
+        """Whether :func:`bullwhip_bench.tuning.tune` searches its parameters."""
+        return self.starting_point is not None
+
+
+def _cover_start(context: PolicyContext) -> FloatArray:
+    return context.protection_days() + SAFETY_DAYS
+
+
+def _level_start(context: PolicyContext) -> FloatArray:
+    return context.mean_demand * _cover_start(context)
+
+
+def _reorder_start(context: PolicyContext) -> FloatArray:
+    quantities = np.full(context.chain.n_stages, DAYS_PER_WEEK * context.mean_demand)
+    return np.concatenate([_level_start(context), quantities])
+
+
+def _build_reorder(context: PolicyContext, params: FloatArray) -> Policy:
+    n = context.chain.n_stages
+    return ReorderPointOrderUpTo(context, params[:, :n], params[:, n:])
+
+
+def _forecast_builder(regime: InformationRegime) -> PolicyBuilder:
+    def build(context: PolicyContext, params: FloatArray) -> Policy:
+        return ForecastOrderUpTo(context, params, regime)
+
+    return build
+
+
+REGISTRY: dict[str, PolicySpec] = {
+    spec.name: spec
+    for spec in (
+        PolicySpec(
+            "base_stock",
+            "order up to a tuned inventory-position level per stage",
+            BaseStock,
+            _level_start,
+        ),
+        PolicySpec(
+            "s_S",
+            "(s, S): below a tuned reorder point, order up to a tuned level",
+            _build_reorder,
+            _reorder_start,
+        ),
+        PolicySpec(
+            "sterman",
+            "Sterman (1989) anchoring and adjustment, untuned",
+            lambda context, _: StermanHeuristic(context),
+        ),
+        PolicySpec(
+            "ma_order_up_to",
+            "order up to tuned days of a 14-day moving average of incoming orders",
+            _forecast_builder(InformationRegime.LOCAL),
+            _cover_start,
+        ),
+        PolicySpec(
+            "shared_pos_order_up_to",
+            "as ma_order_up_to, but every stage forecasts from retail demand",
+            _forecast_builder(InformationRegime.SHARED_POS),
+            _cover_start,
+        ),
+        PolicySpec(
+            "random",
+            "uniform orders between 0 and twice the mean demand, a floor",
+            lambda context, _: RandomWithinBounds(context),
+        ),
+    )
+}
+
+
+def resolve_policy(name: str) -> PolicySpec:
+    """Registered policy ``name``, or an external class given as ``module:Class``.
+
+    An external class is called with the :class:`PolicyContext` and must
+    provide ``reset`` and ``decide``; it is not tuned.
+
+    Raises
+    ------
+    UnknownPolicyError
+        If the name is not registered and cannot be imported as a policy class.
+    """
+    if name in REGISTRY:
+        return REGISTRY[name]
+    if ":" not in name:
+        known = ", ".join(sorted(REGISTRY))
+        raise UnknownPolicyError(f"unknown policy {name!r}; registered: {known}")
+    module_name, _, attribute = name.partition(":")
+    try:
+        policy_class = getattr(importlib.import_module(module_name), attribute)
+    except (ImportError, AttributeError) as error:
+        raise UnknownPolicyError(f"cannot import policy {name!r}: {error}") from error
+    if not all(callable(getattr(policy_class, method, None)) for method in ("reset", "decide")):
+        raise UnknownPolicyError(f"{name!r} does not define reset and decide")
+    return PolicySpec(name, f"external policy {name}", lambda context, _: policy_class(context))
