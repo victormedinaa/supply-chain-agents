@@ -7,10 +7,20 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import httpx
+import numpy as np
+import pandas as pd
 
+from bullwhip_bench.analysis import analyse
 from bullwhip_bench.composition import build_chat
 from bullwhip_bench.config import ConfigError, RunConfig, load_config
-from bullwhip_bench.experiment import LLM_POLICIES, run_experiment, write_tables
+from bullwhip_bench.experiment import (
+    EPISODES_FILENAME,
+    LLM_POLICIES,
+    TRAJECTORIES_FILENAME,
+    run_experiment,
+    write_tables,
+)
+from bullwhip_bench.figures import write_figures
 from bullwhip_bench.istac import (
     ATTRIBUTION,
     ISLAND_CODES,
@@ -21,7 +31,11 @@ from bullwhip_bench.istac import (
 from bullwhip_bench.llm.chat import ChatError
 from bullwhip_bench.llm.replay import CacheMissError
 from bullwhip_bench.policies.registry import REGISTRY, UnknownPolicyError, resolve_policy
-from bullwhip_bench.run_record import collect_metadata, write_run_record
+from bullwhip_bench.run_record import (
+    RESOLVED_CONFIG_FILENAME,
+    collect_metadata,
+    write_run_record,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -51,6 +65,15 @@ def build_parser() -> argparse.ArgumentParser:
         ),
     )
     _add_run_options(run)
+    analyse = subcommands.add_parser(
+        "analyse",
+        help="summarise a finished run and draw its figures",
+        description=(
+            "Read RUN_DIR/episodes.csv and write summary.csv, chain_comparison.csv, "
+            "policy_comparison.csv and headline.md to RUN_DIR, and PNG figures to FIGURES_DIR."
+        ),
+    )
+    _add_analyse_options(analyse)
     subcommands.add_parser(
         "list-policies",
         help="list registered policies",
@@ -82,6 +105,21 @@ def _add_run_options(run: argparse.ArgumentParser) -> None:
             "comma-separated policies replacing the config's list: registered names "
             "or module:Class import paths"
         ),
+    )
+
+
+def _add_analyse_options(analyse: argparse.ArgumentParser) -> None:
+    analyse.add_argument(
+        "--run-dir", type=Path, required=True, help="directory written by run, e.g. runs/smoke"
+    )
+    analyse.add_argument(
+        "--figures-dir",
+        type=Path,
+        default=None,
+        help="where to write PNG figures (default: RUN_DIR/figures)",
+    )
+    analyse.add_argument(
+        "--seed", type=int, default=0, help="seed of the bootstrap resampling (default: 0)"
     )
 
 
@@ -136,6 +174,24 @@ def run_grid(config: RunConfig) -> Path:
     return run_dir
 
 
+def run_analysis(args: argparse.Namespace) -> list[Path]:
+    """Write the analysis tables and figures of a finished run.
+
+    Raises
+    ------
+    ConfigError
+        If the run directory lacks its config or episodes table.
+    """
+    run_dir: Path = args.run_dir
+    if not (run_dir / EPISODES_FILENAME).is_file():
+        raise ConfigError(f"{run_dir / EPISODES_FILENAME} not found; run the experiment first")
+    config = load_config(run_dir / RESOLVED_CONFIG_FILENAME)
+    tables = analyse(run_dir, np.random.default_rng(args.seed))
+    trajectories = pd.read_csv(run_dir / TRAJECTORIES_FILENAME)
+    figures_dir = args.figures_dir or run_dir / "figures"
+    return write_figures(tables, trajectories, config.simulation.warmup_days, figures_dir)
+
+
 def list_policies() -> None:
     """Print one line per registered policy."""
     width = max(len(name) for name in [*REGISTRY, *LLM_POLICIES])
@@ -163,6 +219,9 @@ def _default_client() -> httpx.Client:
 def _dispatch(args: argparse.Namespace, make_client: ClientFactory) -> None:
     if args.command == "list-policies":
         list_policies()
+    elif args.command == "analyse":
+        for path in run_analysis(args):
+            logger.info("wrote %s", path)
     elif args.command == "fetch-tourism":
         written = run_fetch_tourism(args, make_client)
         logger.info("wrote %s (%s)", written, ATTRIBUTION)

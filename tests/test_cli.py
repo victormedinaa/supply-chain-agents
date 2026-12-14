@@ -90,6 +90,7 @@ def test_list_policies_names_every_policy(capsys: pytest.CaptureFixture[str]) ->
     ("command", "options"),
     [
         ("run", ["--config", "--output-dir", "--policies"]),
+        ("analyse", ["--run-dir", "--figures-dir", "--seed"]),
         ("fetch-tourism", ["--island", "--first-year", "--last-year", "--output"]),
     ],
 )
@@ -103,3 +104,25 @@ def test_help_documents_every_option(
     assert excinfo.value.code == 0
     for option in options:
         assert option in help_text
+
+
+def test_analyse_writes_tables_and_figures(smoke_config_path: Path, tmp_path: Path) -> None:
+    run_smoke(smoke_config_path, tmp_path)
+    figures = tmp_path / "figures"
+
+    exit_code = main(
+        ["analyse", "--run-dir", str(tmp_path / "smoke"), "--figures-dir", str(figures)]
+    )
+
+    assert exit_code == EXIT_OK
+    assert (tmp_path / "smoke" / "headline.md").is_file()
+    assert {path.name for path in figures.glob("*.png")} == {
+        "order_trajectories.png",
+        "stockout_days.png",
+        "bullwhip_by_echelon.png",
+        "reliability_sensitivity.png",
+    }
+
+
+def test_analyse_without_run_is_a_usage_error(tmp_path: Path) -> None:
+    assert main(["analyse", "--run-dir", str(tmp_path)]) == EXIT_USAGE
