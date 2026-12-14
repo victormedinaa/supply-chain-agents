@@ -162,6 +162,14 @@ class SimulationConfig(Frozen):
     initial_cover_days: float = Field(default=7.0, ge=0.0)
 
 
+class TuningConfig(Frozen):
+    """Coordinate search for tunable policies, on seeds disjoint from evaluation seeds."""
+
+    seeds: int = Field(default=20, ge=1)
+    rounds: int = Field(default=4, ge=1)
+    candidates_per_coordinate: int = Field(default=9, ge=3)
+
+
 class RunConfig(Frozen):
     """Top-level configuration of one run.
 
