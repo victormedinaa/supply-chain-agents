@@ -60,3 +60,29 @@ Context: paired comparisons need identical exogenous randomness across chains, r
 Options: one generator per episode, or one generator per (episode, source).
 Choice: `SeedSequence((root_seed, purpose, episode, stream))` per demand and per route; cancellation and delay uniforms are drawn for every day whatever the probabilities.
 Consequence: raising the reliability scale only adds cancellations and delays, and tuning seeds (purpose 1) never coincide with evaluation seeds (purpose 2).
+
+## Local model and serving runtime, checked on 2026-12-14
+
+**Model.** `hf.co/Qwen/Qwen2.5-3B-Instruct-GGUF:Q4_K_M`, served by Ollama 0.40.22 and already pulled locally (2.1 GB). The Hugging Face API lists both `Qwen/Qwen2.5-3B-Instruct` and the GGUF repository under `qwen-research`, the Qwen Research License Agreement of 2024-09-19, which allows non-commercial use only. This repository does not redistribute weights; the replay cache stores model replies. Whether the replies and any results built on them are acceptable under that licence for this portfolio is for the author to confirm.
+**Endpoint.** Ollama's `/v1/chat/completions` accepts `response_format` of type `json_schema` (passed to its grammar-constrained `format`), `seed` and `temperature`, and returns `usage.prompt_tokens` and `usage.completion_tokens` (Ollama source, `openai/openai.go`). The client falls back to a characters-divided-by-four token estimate when `usage` is absent.
+**Speed.** On this machine (8 CPU cores, shared with other jobs) one decision took 50 to 86 s: about 240 prompt tokens in 6 to 16 s and 8 generated tokens in 39 to 52 s, with or without the JSON-schema constraint. The headline LLM grid therefore stays a pending run.
+
+## One cached LLM call per stage and day
+
+Context: the brief asks for one agent per echelon and a replayable run.
+Options: one call per day for all stages, or one call per stage.
+Choice: one call per stage and day, each with its own prompt, validated against `{"order": int}` with pydantic. A malformed or out-of-bounds reply takes tuned base-stock's order for that stage and is counted. The replay key is the SHA-256 of template version, both prompts, model id, temperature, seed, token limit, schema and runtime version; a test fails if the template text changes without a version bump.
+Consequence: a 420-day episode costs 1,260 calls in the double-insular chain and 840 in the control.
+
+## Fixed order cost of 10 per order
+
+Context: the fixed cost is what separates (s, S) from base-stock. At 50 per order, daily ordering made fixed fees about 70 % of tuned base-stock's cost, so every comparison against base-stock would have been against a straw man.
+Options: 0 (then (s, S) is redundant), 50, or a value that matters without dominating.
+Choice: 10 per order at every stage, with holding 1.0, 0.8 and 0.6 and backorder 9, 3 and 3 per unit-day at retailer, distributor and hub. All assumed.
+Consequence: tuned (s, S) beats tuned base-stock by 3 to 4 % on cost; base-stock stays a fair reference.
+
+## Tuning budget and starting points
+
+Context: base-stock must be tuned well enough that beating it means something.
+Choice: coordinate search, 4 rounds, 9 candidates per coordinate, 20 tuning episodes, steps halving from half the starting value. Base-stock levels start at mean demand times (lead time + longest gap between sailings + 1 day). (s, S) starts at the same reorder points with an order quantity of one day of demand; starting at one week left it stuck above base-stock's cost.
+Consequence: 2,160 simulated episodes per three-stage base-stock tuning. A single-stage test checks the tuned level against the Poisson critical-ratio quantile.
