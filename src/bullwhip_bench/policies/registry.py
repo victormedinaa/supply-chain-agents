@@ -6,8 +6,11 @@ shape (E, d). Tunable entries also give a starting point of shape (d,) for
 """
 
 import importlib
+import importlib.util
 from collections.abc import Callable
 from dataclasses import dataclass
+from pathlib import Path
+from types import ModuleType
 
 import numpy as np
 
@@ -117,7 +120,8 @@ REGISTRY: dict[str, PolicySpec] = {
 def resolve_policy(name: str) -> PolicySpec:
     """Registered policy ``name``, or an external class given as ``module:Class``.
 
-    An external class is called with the :class:`PolicyContext` and must
+    The module part is either an importable dotted name or a path to a ``.py``
+    file. An external class is called with the :class:`PolicyContext` and must
     provide ``reset`` and ``decide``; it is not tuned.
 
     Raises
@@ -130,11 +134,23 @@ def resolve_policy(name: str) -> PolicySpec:
     if ":" not in name:
         known = ", ".join(sorted(REGISTRY))
         raise UnknownPolicyError(f"unknown policy {name!r}; registered: {known}")
-    module_name, _, attribute = name.partition(":")
+    module_name, _, attribute = name.rpartition(":")
     try:
-        policy_class = getattr(importlib.import_module(module_name), attribute)
-    except (ImportError, AttributeError) as error:
+        policy_class = getattr(_load_module(module_name), attribute)
+    except (ImportError, AttributeError, OSError) as error:
         raise UnknownPolicyError(f"cannot import policy {name!r}: {error}") from error
     if not all(callable(getattr(policy_class, method, None)) for method in ("reset", "decide")):
         raise UnknownPolicyError(f"{name!r} does not define reset and decide")
     return PolicySpec(name, f"external policy {name}", lambda context, _: policy_class(context))
+
+
+def _load_module(module_name: str) -> ModuleType:
+    if not module_name.endswith(".py"):
+        return importlib.import_module(module_name)
+    path = Path(module_name)
+    spec = importlib.util.spec_from_file_location(path.stem, path)
+    if spec is None or spec.loader is None:
+        raise ImportError(f"cannot load {path}")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
