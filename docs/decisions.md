@@ -114,3 +114,10 @@ Consequence: base-stock's stockout and fee-free contrasts are identical at every
 Context: base-stock must be tuned well enough that beating it means something.
 Choice: coordinate search, 4 rounds, 9 candidates per coordinate, 20 tuning episodes, steps halving from half the starting value. Base-stock levels start at mean demand times (lead time + longest gap between sailings + 1 day). (s, S) starts at the same reorder points with an order quantity of one day of demand; starting at one week left it stuck above base-stock's cost.
 Consequence: 2,160 simulated episodes per three-stage base-stock tuning. A single-stage test checks the tuned level against the Poisson critical-ratio quantile.
+
+## Sterman parameters, checked on 2026-12-14
+
+Context: the Sterman policy needs a smoothing weight, a stock adjustment, a supply-line weight and a desired stock. The first version used values I remembered as typical of the subjects' fits.
+Options: tune them like the other policies; take published estimates and leave them untuned.
+Choice: published estimates. Table 4 of Sterman (1989), *Management Science* 35(3), p. 333, lists the nonlinear least-squares estimates for 44 subjects; its Mean row is theta 0.36, alpha_S 0.26, beta 0.34 and S' 17. I read it in a copy of the JSTOR scan of the article. The three weights are used unchanged; S' is in cases with weekly periods, so the desired stock is 4 days of mean demand instead.
+Consequence: the policy stands for the average subject, not an optimised heuristic. Its weights were estimated on weekly periods and are applied per day here, which makes it react faster in calendar time than the subjects did.
