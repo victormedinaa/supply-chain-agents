@@ -112,7 +112,7 @@ class StermanHeuristic:
     ``order = max(0, L + a_s (S* - S - b SL))`` with ``L`` an exponentially
     smoothed forecast of incoming demand (weight ``theta``), ``S`` on hand
     minus backlog and ``SL`` the supply line. ``theta``, ``a_s`` and ``b`` are
-    set to values typical of the subjects' fitted parameters; ``S*`` is
+    the means of the 44 subjects' estimates in Sterman (1989), Table 4; ``S*`` is
     ``STERMAN_DESIRED_COVER_DAYS`` days of mean demand. The rule is not tuned.
     """
 

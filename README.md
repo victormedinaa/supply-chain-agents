@@ -145,7 +145,7 @@ Tuned policies are tuned per cell by batched coordinate search on 20 tuning seed
 - **Periodic base-stock** (the baseline): order up to a level of inventory position, but at each stage only on days whose order reaches the upstream stage on a sailing day of its inbound leg. The hub reviews on Monday and Friday, so that with the 1-day order delay its order reaches the supplier on the Tuesday and Saturday sailing days; stages on daily legs review every day. Its starting level covers lead time plus the longest gap between sailings.
 - **Daily base-stock**: the same rule reviewed every day. Orders placed between sailings wait on the dock and each pays a fee; I keep it as a variant to show that cost.
 - **(s, S)**: below a reorder point, order up to a level ([Scarf 1960](#references)); differs from base-stock through the fixed order cost. It gets twice the tuning episodes of base-stock because it has twice the coordinates.
-- **Sterman**: anchoring and adjustment with smoothing 0.36, stock adjustment 0.26, supply-line weight 0.34 and a desired stock of 4 days of demand; not tuned.
+- **Sterman**: anchoring and adjustment with smoothing 0.36, stock adjustment 0.26 and supply-line weight 0.34, the means of the 44 subjects' estimates in Table 4 of [Sterman 1989](#references), and a desired stock of 4 days of demand; not tuned.
 - **Moving-average order-up-to**: order up to a tuned number of days of a 14-day moving average, either of incoming orders (local) or of retail demand (shared point of sale, after Chen et al. 2000).
 - **Random**: uniform between 0 and twice mean demand.
 - **LLM agent**: one chat-model call per stage and day. The model answers `{"order": N}` under a JSON schema. A malformed or out-of-bounds reply takes tuned periodic base-stock's order and is counted as a fallback.
@@ -200,7 +200,7 @@ It replays [`data/llm_cache/llm_replay.jsonl`](data/llm_cache/llm_replay.jsonl),
 - The supplier has unlimited capacity, demand is Poisson, and no leg carries a freight cost, so the sea leg's cost here is only the inventory it induces.
 - The moving-average policies tune their cover in whole days. I suspect this coarseness drives the swings in the reliability sweep and the shared-POS sea-leg result; I have not tested that.
 - Stockout-day contrasts and the cost ranking of (s, S) and shared-POS order-up-to depend on the assumed fixed order cost. Base-stock's do not, by construction: it pays one fee per review day whatever its level.
-- Sterman's parameters are fixed values typical of the subjects' fits in Sterman (1989), with a desired stock that I chose for daily periods.
+- Sterman's parameters are the subjects' mean estimates from the beer game, where a period is a week. I apply them unchanged to daily periods, and the desired stock of 4 days is my choice, not his mean of 17 cases.
 - The LLM results are pending.
 
 ## What did not work
@@ -212,7 +212,7 @@ It replays [`data/llm_cache/llm_replay.jsonl`](data/llm_cache/llm_replay.jsonl),
 
 ## References
 
-- Sterman, J. D. (1989). Modeling managerial behavior: Misperceptions of feedback in a dynamic decision making experiment. *Management Science* 35(3).
+- Sterman, J. D. (1989). Modeling managerial behavior: Misperceptions of feedback in a dynamic decision making experiment. *Management Science* 35(3), 321-339. [doi:10.1287/mnsc.35.3.321](https://doi.org/10.1287/mnsc.35.3.321)
 - Lee, H. L., Padmanabhan, V., Whang, S. (1997). Information distortion in a supply chain: The bullwhip effect. *Management Science* 43(4).
 - Scarf, H. (1960). The optimality of (S, s) policies in the dynamic inventory problem. In *Mathematical Methods in the Social Sciences*, Stanford University Press.
 - Chen, F., Drezner, Z., Ryan, J. K., Simchi-Levi, D. (2000). Quantifying the bullwhip effect in a simple supply chain: The impact of forecasting, lead times, and information. *Management Science* 46(3).
