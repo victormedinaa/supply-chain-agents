@@ -51,8 +51,15 @@ Consequence: an episode is 56 warm-up days plus 364 measured days, and policies 
 
 Context: the brief reads "stockout days at the non-capital island compared with the capital island" as a chain comparison.
 Options: compare the destination-island retailer with a retailer on the hub island in one network, or compare two chains on identical demand.
-Choice: two chains on identical seeds. The double-insular chain is supplier, hub, distributor, retailer. The control removes the distributor and the inter-island leg: the hub serves the retailer by daily truck. Demand, mainland sailings and the truck share their random streams across both chains.
-Consequence: the difference isolates the extra leg and the extra stage together; it does not separate the two. The author should confirm this reading.
+Choice: two chains on identical seeds. The double-insular chain is supplier, hub, distributor, retailer. The single-insular control removes the distributor and the inter-island leg: the hub serves the retailer by daily truck. Demand, mainland sailings and the truck share their random streams across the chains.
+Consequence: on its own, this difference mixes the extra leg with the extra stage. The stage-matched land control below separates them. The author should confirm this reading.
+
+## Stage-matched land control
+
+Context: the double-insular chain has one more stage than the single-insular control, so their difference cannot say whether the sea leg or the extra stock point drives it.
+Options: drop the distributor from the double-insular chain (unrealistic, the island needs a local stock point); add a third chain with the same three stages and a land leg in place of the inter-island sailing; or model both islands in one network.
+Choice: a third chain, `land_control`: supplier, hub, distributor and retailer, with the distributor on the hub island one truck day away. The land leg (`routes.land_trunk`) runs daily with 1 day in transit, is never cancelled and is 1 day late on 2 % of trips; all three values are assumed. The land distributor uses the same `costs.distributor` holding, backorder and fixed order costs as the island distributor, and no leg carries a freight cost, so the two three-stage chains differ only in the leg. The land leg draws from its own random stream; demand, mainland and local truck draws are shared by all three chains.
+Consequence: the total contrast (double-insular minus control) splits into extra stage (land control minus control) and sea leg (double-insular minus land control). Mean differences add up exactly; medians need not. The reliability scale also multiplies the land leg's 2 % delay probability.
 
 ## Separate random streams per source
 
@@ -63,23 +70,30 @@ Consequence: raising the reliability scale only adds cancellations and delays, a
 
 ## Local model and serving runtime, checked on 2026-12-14
 
-**Model.** `hf.co/Qwen/Qwen2.5-3B-Instruct-GGUF:Q4_K_M`, served by Ollama 0.40.22 and already pulled locally (2.1 GB). The Hugging Face API lists both `Qwen/Qwen2.5-3B-Instruct` and the GGUF repository under `qwen-research`, the Qwen Research License Agreement of 2024-09-19, which allows non-commercial use only. This repository does not redistribute weights; the replay cache stores model replies. Whether the replies and any results built on them are acceptable under that licence for this portfolio is for the author to confirm.
+**Model.** `hf.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF:Q4_K_M` (1.1 GB in `ollama list`), served by Ollama 0.40.22. On 2026-12-14 the Hugging Face API listed `license:apache-2.0` for both `Qwen/Qwen2.5-1.5B-Instruct` and `Qwen/Qwen2.5-1.5B-Instruct-GGUF`, and the GGUF repository's LICENSE file is the Apache License 2.0. I first used the 3B model; its card lists `qwen-research`, the Qwen Research License, non-commercial only, so I switched to 1.5B and re-recorded the replay demo. The repository does not redistribute weights; the replay cache stores model replies.
 **Endpoint.** Ollama's `/v1/chat/completions` accepts `response_format` of type `json_schema` (passed to its grammar-constrained `format`), `seed` and `temperature`, and returns `usage.prompt_tokens` and `usage.completion_tokens` (Ollama source, `openai/openai.go`). The client falls back to a characters-divided-by-four token estimate when `usage` is absent.
-**Speed.** On this machine (8 CPU cores, shared with other jobs) one decision took 50 to 86 s: about 240 prompt tokens in 6 to 16 s and 8 generated tokens in 39 to 52 s, with or without the JSON-schema constraint. The headline LLM grid therefore stays a pending run.
+**Speed.** On this machine (8 CPU cores, load average 5 to 10 from other jobs) the four recorded demo calls took 39 to 50 s each, 43.4 s on average ([`results/llm_replay/episodes.csv`](../results/llm_replay/episodes.csv)). A direct timing call through Ollama's native API spent 7.4 s on 254 prompt tokens and 34.2 s on 8 generated tokens, so generation dominates. The LLM grid therefore stays a pending run.
 
 ## One cached LLM call per stage and day
 
 Context: the brief asks for one agent per echelon and a replayable run.
 Options: one call per day for all stages, or one call per stage.
 Choice: one call per stage and day, each with its own prompt, validated against `{"order": int}` with pydantic. A malformed or out-of-bounds reply takes tuned base-stock's order for that stage and is counted. The replay key is the SHA-256 of template version, both prompts, model id, temperature, seed, token limit, schema and runtime version; a test fails if the template text changes without a version bump.
-Consequence: a 420-day episode costs 1,260 calls in the double-insular chain and 840 in the control.
+Consequence: a 420-day episode costs 1,260 calls in a three-stage chain and 840 in the single-insular control.
+
+## Minimal LLM grid
+
+Context: at about 43 s per call on this CPU, the brief's full LLM grid is out of reach.
+Options: all three chains; the two chains of the primary comparison; the double-insular chain only.
+Choice: `configs/llm_headline.yaml`: seasonal demand, base reliability, the double-insular chain and the single-insular control, `llm_local` and `llm_shared_pos`, 10 seeds each, with tuned base-stock on the same 10 seeds as the paired baseline and fallback. The land control is left out; it would add 25,200 calls.
+Consequence: 420 days x (3 + 2) stages x 10 seeds x 2 regimes = 42,000 calls, about 21 days at the measured 43.4 s per call. The LLM rows can fill the total contrast but not its decomposition.
 
 ## Fixed order cost of 10 per order
 
-Context: the fixed cost is what separates (s, S) from base-stock. At 50 per order, daily ordering made fixed fees about 70 % of tuned base-stock's cost, so every comparison against base-stock would have been against a straw man.
-Options: 0 (then (s, S) is redundant), 50, or a value that matters without dominating.
-Choice: 10 per order at every stage, with holding 1.0, 0.8 and 0.6 and backorder 9, 3 and 3 per unit-day at retailer, distributor and hub. All assumed.
-Consequence: tuned (s, S) beats tuned base-stock by 3 to 4 % on cost; base-stock stays a fair reference.
+Context: the fixed cost is what separates (s, S) from base-stock. Tuned base-stock orders every day, so its order fees grow in step with the fee.
+Options: 0 (then (s, S) is redundant), 25, 50, or a value that matters without dominating.
+Choice: 10 per order at every stage, with holding 1.0, 0.8 and 0.6 and backorder 9, 3 and 3 per unit-day at retailer, distributor and hub. All assumed. At 50, order fees are 70 % of tuned base-stock's cost in the double-insular chain (54 % at 25, 32 % at 10; 67 %, 50 % and 29 % in the control), so base-stock becomes a straw man: (s, S) beats it by a median 26,337 a year at 50 against 1,533 at 10 ([`results/order_cost_sensitivity/order_cost_sensitivity.md`](../results/order_cost_sensitivity/order_cost_sensitivity.md), `policy_ranking.csv`, `policy_contrasts.csv`).
+Consequence: with policies retuned at 10, 25 and 50, the cost ranking of the six classical policies is identical in all three chains, and every base-stock chain contrast keeps its direction and significance; only its extra-stage cost grows with the fee. Stockout-day contrasts of (s, S) and shared-POS order-up-to change sign or significance at 50, so I report them as fee-dependent.
 
 ## Tuning budget and starting points
 
