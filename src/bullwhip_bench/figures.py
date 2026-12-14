@@ -46,6 +46,7 @@ ROLE_COLOURS = {
     Role.HUB.value: PALETTE[2],
 }
 TRAJECTORY_POLICIES = ("base_stock", "sterman", "shared_pos_order_up_to", "llm_local")
+FLOOR_POLICY = "random"
 SMOOTHING_DAYS = 7
 NORMAL_95 = 1.96
 DPI = 150
@@ -81,17 +82,19 @@ def plot_order_trajectories(trajectories: pd.DataFrame, warmup_days: int, path: 
     """Seven-day mean of orders per stage over the measured season, one panel per policy."""
     data = _headline(trajectories)
     data = data[(data["chain"] == ChainKind.DOUBLE_INSULAR.value) & (data["day"] >= warmup_days)]
+    data = data.assign(day=data["day"] - warmup_days)
     policies = [policy for policy in TRAJECTORY_POLICIES if policy in set(data["policy"])]
     figure = Figure(figsize=(8, 2.2 * len(policies)))
     panels = figure.subplots(len(policies), 1, sharex=True, squeeze=False)
     for axes, policy in zip(panels[:, 0], policies, strict=True):
         _plot_policy_orders(axes, data[data["policy"] == policy])
         axes.set_title(policy, fontsize=9, loc="left", color=TEXT_COLOUR)
-    panels[0, 0].legend(frameon=False, fontsize=8, ncol=4, loc="upper right")
+    handles, labels = panels[0, 0].get_legend_handles_labels()
+    figure.legend(handles, labels, frameon=False, fontsize=8, ncol=4, loc="lower center")
     panels[-1, 0].set_xlabel("day of the measured year", fontsize=8)
     figure.supylabel(f"units per day, {SMOOTHING_DAYS}-day mean", fontsize=8)
     figure.suptitle("Orders per stage, double-insular chain, seasonal demand, seed 0", fontsize=10)
-    _save(figure, path)
+    _save(figure, path, bottom_margin=0.07)
 
 
 def _plot_policy_orders(axes: Axes, frame: pd.DataFrame) -> None:
@@ -170,8 +173,15 @@ def _roles_with_bullwhip(rows: pd.DataFrame) -> list[str]:
 
 
 def plot_reliability_sensitivity(chains: pd.DataFrame, path: Path) -> None:
-    """Median paired stockout-day difference, double minus control, by reliability scale."""
-    data = chains[(chains["metric"] == PRIMARY_METRIC) & (chains["demand"] == HEADLINE_DEMAND)]
+    """Median paired stockout-day difference, double minus control, by reliability scale.
+
+    The random floor is left out: its intervals span hundreds of days and hide the rest.
+    """
+    data = chains[
+        (chains["metric"] == PRIMARY_METRIC)
+        & (chains["demand"] == HEADLINE_DEMAND)
+        & (chains["policy"] != FLOOR_POLICY)
+    ]
     figure = Figure(figsize=(7, 3.6))
     axes = figure.subplots()
     for policy in _ordered(data["policy"]):
@@ -203,9 +213,9 @@ def plot_reliability_sensitivity(chains: pd.DataFrame, path: Path) -> None:
     _save(figure, path)
 
 
-def _save(figure: Figure, path: Path) -> None:
+def _save(figure: Figure, path: Path, bottom_margin: float = 0.0) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    figure.tight_layout()
+    figure.tight_layout(rect=(0.0, bottom_margin, 1.0, 1.0))
     figure.savefig(path, dpi=DPI)
 
 
