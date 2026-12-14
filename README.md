@@ -119,7 +119,15 @@ ollama pull hf.co/Qwen/Qwen2.5-3B-Instruct-GGUF:Q4_K_M
 uv run bullwhip-bench run --config configs/llm_headline.yaml
 ```
 
-That run makes about 21,000 model calls: 420 days times 3 stages in the double-insular chain and 2 in the control, 5 seeds, 2 information regimes. On my CPU one call took 50 to 86 s, mostly generating 8 output tokens at 5 to 6 s per token while other jobs shared the machine. At that rate the run takes about 12 days; at an uncontended 6 s per call, about 35 hours. Replies go into `data/llm_cache/llm_headline.jsonl`, so the run can be stopped and resumed, and once recorded it replays offline with `--cache-mode replay`.
+That run makes about 21,000 model calls: 420 days times 3 stages in the double-insular chain and 2 in the control, 5 seeds, 2 information regimes. On my CPU one call took 50 to 86 s, mostly generating 8 output tokens at 5 to 6 s per token while other jobs shared the machine. At that rate the run takes about 12 days. If generation reached 2 tokens per second on an idle CPU, about 9 s per call, it would take about 52 hours. Replies go into `data/llm_cache/llm_headline.jsonl`, so the run can be stopped and resumed, and once recorded it replays offline with `--cache-mode replay`.
+
+A four-call demo shows the whole LLM path with the real model and needs neither Ollama nor the network:
+
+```bash
+uv run bullwhip-bench run --config configs/llm_replay.yaml
+```
+
+It replays [`data/llm_cache/llm_replay.jsonl`](data/llm_cache/llm_replay.jsonl), recorded on 2026-12-14 with Ollama 0.40.22: the control chain, two measured days, two stages. All four replies were valid JSON within bounds, so there were no fallbacks. The prompts averaged 239 tokens and the replies 8. Mean latency was 62.1 s per decision ([`results/llm_replay/episodes.csv`](results/llm_replay/episodes.csv)). Two days say nothing about ordering quality; the demo shows the plumbing and the cost per decision. To re-record it, add `--cache-mode record` with the model pulled.
 
 ## Limitations
 
