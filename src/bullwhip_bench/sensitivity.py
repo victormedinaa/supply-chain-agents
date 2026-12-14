@@ -16,12 +16,13 @@ from bullwhip_bench.analysis import (
     COST_METRIC,
     HEADLINE_DEMAND,
     HEADLINE_RELIABILITY,
+    INVENTORY_COST_METRIC,
     PRIMARY_METRIC,
 )
 from bullwhip_bench.config import RunConfig, load_config
 from bullwhip_bench.run_record import RESOLVED_CONFIG_FILENAME
 
-SWEEP_METRICS = (PRIMARY_METRIC, COST_METRIC)
+SWEEP_METRICS = (PRIMARY_METRIC, INVENTORY_COST_METRIC, COST_METRIC)
 SIGNIFICANCE_LEVEL = 0.05
 COMPARISON_COLUMNS = [
     "metric",

@@ -8,6 +8,10 @@ is secondary.
 The stage-matched land control splits that difference in two paired
 contrasts whose means add up to the total: ``extra_stage`` (land control
 minus control) and ``sea_leg`` (double-insular minus land control).
+
+Cost is compared twice: in total, and without fixed order fees
+(``inventory_cost``, holding plus backorder), because a policy that orders
+every day at every stage pays a fee per stage and day whatever the leg.
 """
 
 from collections.abc import Iterator
@@ -22,9 +26,11 @@ from bullwhip_bench.statistics import paired_comparison
 
 PRIMARY_METRIC = "retailer_stockout_days"
 COST_METRIC = "total_cost"
+INVENTORY_COST_METRIC = "inventory_cost"
 CHAIN_METRICS = (
     "retailer_stockout_days",
     "total_cost",
+    "inventory_cost",
     "fill_rate",
     "bullwhip_retailer",
     "bullwhip_hub",
@@ -33,6 +39,7 @@ POLICY_METRICS = ("total_cost", "retailer_stockout_days")
 SUMMARY_METRICS = (
     "total_cost",
     "order_fees",
+    "inventory_cost",
     "fill_rate",
     "retailer_stockout_days",
     "bullwhip_retailer",
@@ -63,8 +70,22 @@ CHAIN_CONTRASTS = (
     ChainContrast("extra_stage", ChainKind.LAND_CONTROL, ChainKind.CONTROL),
     ChainContrast("sea_leg", ChainKind.DOUBLE_INSULAR, ChainKind.LAND_CONTROL),
 )
+DECOMPOSITION_METRICS = (
+    (PRIMARY_METRIC, "stockout days", 1),
+    (INVENTORY_COST_METRIC, "cost without fees", 0),
+    (COST_METRIC, "total cost", 0),
+)
 CHAIN_ORDER = (ChainKind.DOUBLE_INSULAR, ChainKind.LAND_CONTROL, ChainKind.CONTROL)
 SCENARIO = ["demand", "reliability_scale"]
+
+
+def with_inventory_cost(episodes: pd.DataFrame) -> pd.DataFrame:
+    """Episodes with ``inventory_cost = total_cost - order_fees`` where both are recorded."""
+    if "order_fees" not in episodes:
+        return episodes
+    return episodes.assign(
+        **{INVENTORY_COST_METRIC: episodes["total_cost"] - episodes["order_fees"]}
+    )
 
 
 def summarise(episodes: pd.DataFrame) -> pd.DataFrame:
@@ -92,6 +113,7 @@ def _paired(
 def chain_comparisons(episodes: pd.DataFrame, rng: np.random.Generator) -> pd.DataFrame:
     """Every chain contrast whose two chains ran, paired by seed, per scenario and policy."""
     rows = []
+    metrics = [metric for metric in CHAIN_METRICS if metric in episodes]
     for (demand, scale, policy), group in episodes.groupby(
         ["demand", "reliability_scale", "policy"]
     ):
@@ -99,7 +121,7 @@ def chain_comparisons(episodes: pd.DataFrame, rng: np.random.Generator) -> pd.Da
         for contrast in CHAIN_CONTRASTS:
             first = group[group["chain"] == contrast.first.value]
             second = group[group["chain"] == contrast.second.value]
-            for metric in CHAIN_METRICS:
+            for metric in metrics:
                 columns = ["seed_index", metric]
                 row = _paired(first[columns], second[columns], metric, rng)
                 if row is not None:
@@ -169,21 +191,28 @@ def means_table(cells: pd.DataFrame, chains: list[ChainKind]) -> str:
 
 
 def decomposition_table(chains: pd.DataFrame) -> str:
-    """Paired contrasts per policy for stockout days and annual cost."""
+    """Paired contrasts per policy: stockout days, cost without order fees, total cost."""
     header = ["Policy", "Contrast", "n"]
-    for label in ("stockout days", "cost"):
+    for _, label, _ in DECOMPOSITION_METRICS:
         header += [f"{label}: mean diff", "median diff [95 % CI]", "p", "r"]
     lines = [_markdown_row(header), _markdown_row(["---"] * len(header))]
     for policy in sorted(set(chains["policy"])):
         for contrast in CHAIN_CONTRASTS:
-            stockouts = _contrast_row(chains, str(policy), contrast.name, PRIMARY_METRIC)
-            cost = _contrast_row(chains, str(policy), contrast.name, COST_METRIC)
-            if stockouts is None or cost is None:
-                continue
-            values = [policy, contrast.name, str(int(stockouts["n_pairs"]))]
-            values += _contrast_cells(stockouts, 1) + _contrast_cells(cost, 0)
-            lines.append(_markdown_row(values))
+            values = _decomposition_cells(chains, str(policy), contrast.name)
+            if values is not None:
+                lines.append(_markdown_row([str(policy), contrast.name, *values]))
     return "\n".join(lines) + "\n"
+
+
+def _decomposition_cells(chains: pd.DataFrame, policy: str, contrast: str) -> list[str] | None:
+    values: list[str] = []
+    for metric, _, digits in DECOMPOSITION_METRICS:
+        row = _contrast_row(chains, policy, contrast, metric)
+        if row is None:
+            return None
+        values += _contrast_cells(row, digits)
+    pairs = _contrast_row(chains, policy, contrast, PRIMARY_METRIC)
+    return [str(int(pairs["n_pairs"])), *values] if pairs is not None else None
 
 
 def _contrast_row(
@@ -225,7 +254,7 @@ def _mean_sd(row: pd.Series, metric: str, digits: int = 1) -> str:
 
 def analyse(run_dir: Path, rng: np.random.Generator) -> dict[str, pd.DataFrame]:
     """Write summary.csv, chain_comparison.csv, policy_comparison.csv and headline.md."""
-    episodes = pd.read_csv(run_dir / "episodes.csv")
+    episodes = with_inventory_cost(pd.read_csv(run_dir / "episodes.csv"))
     tables = {
         "summary": summarise(episodes),
         "chain_comparison": chain_comparisons(episodes, rng),
