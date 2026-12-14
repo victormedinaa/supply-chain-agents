@@ -7,6 +7,7 @@ from bullwhip_bench.analysis import (
     headline_table,
     policy_comparisons,
     summarise,
+    with_inventory_cost,
 )
 
 
@@ -23,6 +24,7 @@ def synthetic_episodes() -> pd.DataFrame:
                         "policy": policy,
                         "seed_index": seed,
                         "total_cost": cost + seed + 10 * extra,
+                        "order_fees": 5.0 * extra,
                         "fill_rate": 0.9,
                         "retailer_stockout_days": seed + extra,
                         "bullwhip_retailer": 1.0,
@@ -72,7 +74,7 @@ def test_policy_comparison_is_relative_to_the_baseline() -> None:
 
 
 def test_summary_and_headline_report_means() -> None:
-    episodes = synthetic_episodes()
+    episodes = with_inventory_cost(synthetic_episodes())
     summary = summarise(episodes)
     headline = headline_table(summary, chain_comparisons(episodes, np.random.default_rng(0)))
 
@@ -80,6 +82,19 @@ def test_summary_and_headline_report_means() -> None:
     assert base["retailer_stockout_days_mean"].item() == pytest.approx(2.5)
     assert "| periodic_base_stock | 6 | 5.5 ± 1.9 | 3.5 ± 1.9 | 2.5 ± 1.9 |" in headline
     sea_leg_row = (
-        "| periodic_base_stock | sea_leg | 6 | 2.0 | 2.0 [2.0, 2.0] | 0.031 | 1.00 | 20 |"
+        "| periodic_base_stock | sea_leg | 6 | 2.0 | 2.0 [2.0, 2.0] | 0.031 | 1.00 "
+        "| 10 | 10 [10, 10] | 0.031 | 1.00 | 20 | 20 [20, 20] | 0.031 | 1.00 |"
     )
     assert sea_leg_row in headline
+
+
+def test_fee_free_cost_removes_order_fees() -> None:
+    episodes = with_inventory_cost(synthetic_episodes())
+
+    table = chain_comparisons(episodes, np.random.default_rng(0))
+
+    fee_free = table[(table["metric"] == "inventory_cost") & (table["contrast"] == "total")]
+    assert fee_free["median_difference"].tolist() == [15.0, 15.0]
+    np.testing.assert_allclose(
+        episodes["inventory_cost"], episodes["total_cost"] - episodes["order_fees"]
+    )
