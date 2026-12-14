@@ -1,0 +1,20 @@
+{
+  "created_at": "2026-12-14T18:20:27.422956+00:00",
+  "git": {
+    "dirty": false,
+    "sha": "11396d0eb1f5ae29ba6f524d067b18bdd4e78be3"
+  },
+  "package_versions": {
+    "bullwhip-bench": "0.1.0",
+    "httpx": "0.29.0",
+    "matplotlib": "3.11.2",
+    "numpy": "2.5.5",
+    "pandas": "3.1.2",
+    "pydantic": "2.14.4",
+    "pyyaml": "6.0.4",
+    "scipy": "1.18.1"
+  },
+  "python_version": "3.12.3",
+  "run_name": "llm_replay",
+  "seed": 2026
+}

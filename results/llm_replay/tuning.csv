@@ -1,0 +1,2 @@
+chain,demand,reliability_scale,policy,parameters,tuning_mean_cost,episodes_simulated
+control,seasonal,1.0,base_stock,"[20.0, 40.0]",386.4,100

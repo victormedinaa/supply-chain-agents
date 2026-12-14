@@ -1,0 +1,2 @@
+chain,demand,reliability_scale,policy,seed_index,total_cost,fill_rate,retailer_stockout_days,bullwhip_retailer,stockout_days_retailer,bullwhip_distributor,stockout_days_distributor,bullwhip_hub,stockout_days_hub,decisions,fallbacks,prompt_tokens,completion_tokens,mean_latency_seconds
+control,seasonal,1.0,llm_local,0,434.2,1.0,0,38.44,0,,,400.0,0,4,0,955,33,62.13188789549986
