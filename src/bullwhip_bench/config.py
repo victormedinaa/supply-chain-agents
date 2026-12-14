@@ -6,6 +6,7 @@ Every default below is an assumed value unless its docstring names a source;
 
 from enum import StrEnum
 from pathlib import Path
+from typing import Literal
 
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
@@ -170,6 +171,43 @@ class TuningConfig(Frozen):
     candidates_per_coordinate: int = Field(default=9, ge=3)
 
 
+class LLMConfig(Frozen):
+    """Chat model behind the LLM policies.
+
+    Attributes
+    ----------
+    backend
+        ``stub`` is a deterministic offline policy for tests and smoke runs;
+        ``openai_compatible`` calls ``base_url`` (Ollama by default).
+    runtime_version
+        Version string of the serving runtime; part of the replay-cache key.
+    cache_mode
+        ``replay`` never calls the model and fails on a miss; ``record`` calls it
+        on a miss and stores the reply; ``off`` disables the cache.
+    api_key_env
+        Name of an environment variable holding a bearer token, if the endpoint needs one.
+    """
+
+    backend: Literal["stub", "openai_compatible"] = "stub"
+    model: str = "hf.co/Qwen/Qwen2.5-3B-Instruct-GGUF:Q4_K_M"
+    base_url: str = "http://localhost:11434/v1"
+    runtime_version: str = "ollama-0.40.22"
+    temperature: float = Field(default=0.0, ge=0.0, le=2.0)
+    sampling_seed: int = Field(default=0, ge=0)
+    max_tokens: int = Field(default=48, ge=8)
+    timeout_seconds: float = Field(default=120.0, gt=0.0)
+    cache_mode: Literal["replay", "record", "off"] = "off"
+    cache_path: Path | None = None
+    api_key_env: str | None = None
+    history_days: int = Field(default=7, ge=1, le=28)
+
+    @model_validator(mode="after")
+    def _cache_needs_path(self) -> "LLMConfig":
+        if self.cache_mode != "off" and self.cache_path is None:
+            raise ValueError("cache_path is required when cache_mode is not 'off'")
+        return self
+
+
 class RunConfig(Frozen):
     """Top-level configuration of one run.
 
@@ -193,6 +231,7 @@ class RunConfig(Frozen):
     costs: CostsConfig = CostsConfig()
     demand: DemandConfig = DemandConfig()
     simulation: SimulationConfig = SimulationConfig()
+    llm: LLMConfig = LLMConfig()
 
     @property
     def run_dir(self) -> Path:
