@@ -25,7 +25,7 @@ from bullwhip_bench.policies.classical import (
 )
 from bullwhip_bench.policies.protocol import Policy, PolicyContext
 
-DAYS_PER_WEEK = 7
+INITIAL_ORDER_QUANTITY_DAYS = 1.0
 SAFETY_DAYS = 1.0
 
 PolicyBuilder = Callable[[PolicyContext, FloatArray], Policy]
@@ -60,7 +60,7 @@ def _level_start(context: PolicyContext) -> FloatArray:
 
 
 def _reorder_start(context: PolicyContext) -> FloatArray:
-    quantities = np.full(context.chain.n_stages, DAYS_PER_WEEK * context.mean_demand)
+    quantities = np.full(context.chain.n_stages, INITIAL_ORDER_QUANTITY_DAYS * context.mean_demand)
     return np.concatenate([_level_start(context), quantities])
 
 
