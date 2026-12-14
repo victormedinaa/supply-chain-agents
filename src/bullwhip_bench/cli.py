@@ -3,6 +3,7 @@
 import argparse
 import logging
 from collections.abc import Callable, Sequence
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -47,59 +48,6 @@ EXIT_USAGE = 2
 HTTP_TIMEOUT_SECONDS = 30.0
 
 ClientFactory = Callable[[], httpx.Client]
-
-
-def build_parser() -> argparse.ArgumentParser:
-    """Argument parser for every subcommand."""
-    parser = argparse.ArgumentParser(
-        prog="bullwhip-bench",
-        description="Bullwhip effect in a doubly insular Canary Islands supply chain.",
-    )
-    subcommands = parser.add_subparsers(dest="command", required=True)
-    run = subcommands.add_parser(
-        "run",
-        help="tune and evaluate the configured grid of policies",
-        description=(
-            "Run the experiment grid of a YAML config and write config.yaml, run.json "
-            "(git SHA, seed, package versions), episodes.csv, tuning.csv and "
-            "trajectories.csv.gz to OUTPUT_DIR/NAME."
-        ),
-    )
-    _add_run_options(run)
-    analyse = subcommands.add_parser(
-        "analyse",
-        help="summarise a finished run and draw its figures",
-        description=(
-            "Read RUN_DIR/episodes.csv and write summary.csv, chain_comparison.csv, "
-            "policy_comparison.csv and headline.md to RUN_DIR, and PNG figures to FIGURES_DIR."
-        ),
-    )
-    _add_analyse_options(analyse)
-    sweep = subcommands.add_parser(
-        "compare-order-costs",
-        help="compare analysed runs that differ only in the fixed order cost",
-        description=(
-            "Read config.yaml, summary.csv, chain_comparison.csv and policy_comparison.csv "
-            "of each RUN_DIR and write chain_contrasts.csv, policy_contrasts.csv, "
-            "policy_ranking.csv and order_cost_sensitivity.md to OUTPUT_DIR."
-        ),
-    )
-    _add_sweep_options(sweep)
-    subcommands.add_parser(
-        "list-policies",
-        help="list registered policies",
-        description="List registered policy names; any module:Class import path also works.",
-    )
-    fetch = subcommands.add_parser(
-        "fetch-tourism",
-        help="download monthly tourist arrivals of one island from ISTAC",
-        description=(
-            "Download the ISTAC indicator TURISTAS (monthly tourists received) for one "
-            f"island and write it as a month,tourists CSV. {ATTRIBUTION}."
-        ),
-    )
-    _add_fetch_options(fetch)
-    return parser
 
 
 def _add_run_options(run: argparse.ArgumentParser) -> None:
@@ -171,6 +119,74 @@ def _add_fetch_options(fetch: argparse.ArgumentParser) -> None:
         default=Path("data/istac_turistas_fuerteventura.csv"),
         help="CSV to write (default: data/istac_turistas_fuerteventura.csv)",
     )
+
+
+OptionAdder = Callable[[argparse.ArgumentParser], None]
+
+
+@dataclass(frozen=True)
+class Subcommand:
+    """Name, help texts and option adder of one subcommand."""
+
+    name: str
+    help: str
+    description: str
+    add_options: OptionAdder | None = None
+
+
+SUBCOMMANDS = (
+    Subcommand(
+        "run",
+        "tune and evaluate the configured grid of policies",
+        "Run the experiment grid of a YAML config and write config.yaml, run.json "
+        "(git SHA, seed, package versions), episodes.csv, tuning.csv and "
+        "trajectories.csv.gz to OUTPUT_DIR/NAME.",
+        _add_run_options,
+    ),
+    Subcommand(
+        "analyse",
+        "summarise a finished run and draw its figures",
+        "Read RUN_DIR/episodes.csv and write summary.csv, chain_comparison.csv, "
+        "policy_comparison.csv and headline.md to RUN_DIR, and PNG figures to FIGURES_DIR.",
+        _add_analyse_options,
+    ),
+    Subcommand(
+        "compare-order-costs",
+        "compare analysed runs that differ only in the fixed order cost",
+        "Read config.yaml, summary.csv, chain_comparison.csv and policy_comparison.csv "
+        "of each RUN_DIR and write chain_contrasts.csv, policy_contrasts.csv, "
+        "policy_ranking.csv and order_cost_sensitivity.md to OUTPUT_DIR.",
+        _add_sweep_options,
+    ),
+    Subcommand(
+        "list-policies",
+        "list registered policies",
+        "List registered policy names; any module:Class import path also works.",
+    ),
+    Subcommand(
+        "fetch-tourism",
+        "download monthly tourist arrivals of one island from ISTAC",
+        "Download the ISTAC indicator TURISTAS (monthly tourists received) for one "
+        f"island and write it as a month,tourists CSV. {ATTRIBUTION}.",
+        _add_fetch_options,
+    ),
+)
+
+
+def build_parser() -> argparse.ArgumentParser:
+    """Argument parser for every subcommand in ``SUBCOMMANDS``."""
+    parser = argparse.ArgumentParser(
+        prog="bullwhip-bench",
+        description="Bullwhip effect in a doubly insular Canary Islands supply chain.",
+    )
+    subparsers = parser.add_subparsers(dest="command", required=True)
+    for command in SUBCOMMANDS:
+        subparser = subparsers.add_parser(
+            command.name, help=command.help, description=command.description
+        )
+        if command.add_options is not None:
+            command.add_options(subparser)
+    return parser
 
 
 def resolved_config(args: argparse.Namespace) -> RunConfig:
