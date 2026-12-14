@@ -12,8 +12,8 @@ experiment:
   demands: [seasonal]
   reliability_scales: [1.0]
   policies: [base_stock, llm_local, llm_shared_pos]
-  evaluation_seeds: 30
-  llm_evaluation_seeds: 5
+  evaluation_seeds: 10
+  llm_evaluation_seeds: 10
   tuning:
     seeds: 20
     rounds: 4
