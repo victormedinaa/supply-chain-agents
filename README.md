@@ -8,7 +8,7 @@
 
 ## Question
 
-A retailer on a non-capital Canary island is supplied twice over water: mainland to a capital-island hub, then hub to the island. I ask how much this double insularity raises retailer stockout days, cost and the bullwhip effect compared with the same chain without the inter-island leg, which policies contain it, and whether a small local LLM agent per stage orders better or worse than tuned base-stock.
+A retailer on a non-capital Canary island is supplied twice over water: mainland to a capital-island hub, then hub to the island. I ask how much this double insularity raises retailer stockout days, cost and the bullwhip effect compared with the same chain without the inter-island leg, which policies contain it, and whether a small local LLM agent per stage orders better or worse than tuned base-stock that follows the sailing calendar.
 
 Going from one sea leg to two changes two things at once: the island needs its own stock point (a distributor), and that stock point is fed by an unreliable sailing. Three chains run on identical seeds separate the two:
 
@@ -24,45 +24,59 @@ Pre-registered primary metric: retailer stockout days per year, double-insular c
 
 ## Result
 
-Most of what double insularity costs comes from the extra stock point, not from the sailing. Under tuned base-stock, the double-insular chain costs a median 8,994 a year more than the single-insular control. The extra stage accounts for 7,270 of it and the sea leg for 1,670, both with p = 1.9e-09 and r = 1.00 over 30 paired seeds. In means, the sea leg is 1,591 of 9,060, or 18 %. Neither part moves retailer stockout days by a detectable amount under base-stock.
+Most of what double insularity costs comes from the extra stock point, not from the sailing, and that holds before any order fee is counted. Under tuned periodic base-stock, holding and backorder costs in the double-insular chain exceed the single-insular control by a mean 5,420 a year (median 5,354 [5,033, 5,610]). The extra stage accounts for 3,829 of that mean and the sea leg for 1,591, or 29 %; both medians have p = 1.9e-09 and r = 1.00 over 30 paired seeds. Order fees add 3,640 to the extra stage and nothing to the sea leg: the distributor's inbound leg runs daily on land and at sea, so it orders 364 times a year either way, at 10 per order. With fees the total is 9,060, of which the sea leg is 18 %. Neither part moves retailer stockout days by a detectable amount under base-stock (total 1.5 days [-1.0, 4.0], p = 0.091).
 
-Seasonal demand, base reliability, 30 seeds; paired differences, median with 95 % bootstrap CI, Wilcoxon p, rank-biserial r:
+Seasonal demand, base reliability, fixed order cost 10, 30 seeds; paired differences, median with 95 % bootstrap CI, Wilcoxon p, rank-biserial r:
 
-| Policy | Contrast | Stockout days per year | p | r | Annual cost | p | r |
-|---|---|---|---|---|---|---|---|
-| Tuned base-stock | total | 1.5 [-1.0, 4.0] | 0.091 | 0.36 | 8,994 [8,673, 9,250] | 1.9e-09 | 1.00 |
-| | extra stage | 0.5 [-1.5, 2.5] | 0.53 | 0.14 | 7,270 [7,120, 7,841] | 1.9e-09 | 1.00 |
-| | sea leg | 1.0 [-2.0, 4.0] | 0.21 | 0.27 | 1,670 [1,283, 1,939] | 1.9e-09 | 1.00 |
-| Tuned (s, S), fixed order cost 10 | total | -2.0 [-5.5, 2.5] | 0.26 | -0.24 | 8,435 [8,277, 9,088] | 1.9e-09 | 1.00 |
-| | extra stage | -6.0 [-7.5, -2.0] | 0.00029 | -0.77 | 6,747 [6,233, 7,066] | 1.9e-09 | 1.00 |
-| | sea leg | 3.0 [1.0, 4.5] | 0.00018 | 0.82 | 1,944 [1,649, 2,302] | 1.7e-06 | 1.00 |
-| Moving-average order-up-to, local | total | -11.0 [-12.0, -8.5] | 1.7e-06 | -1.00 | 10,285 [10,060, 10,978] | 1.9e-09 | 1.00 |
-| | extra stage | -14.5 [-16.0, -12.5] | 1.7e-06 | -1.00 | 10,046 [9,664, 10,488] | 1.9e-09 | 1.00 |
-| | sea leg | 4.0 [3.0, 5.0] | 2.4e-06 | 1.00 | 338 [276, 494] | 3.1e-07 | 0.93 |
-| Moving-average order-up-to, shared POS | total | -6.0 [-6.5, -4.0] | 5.3e-06 | -1.00 | 9,651 [9,317, 9,956] | 1.9e-09 | 1.00 |
-| | extra stage | 1.0 [1.0, 3.0] | 0.027 | 0.47 | 9,767 [9,262, 10,083] | 1.9e-09 | 1.00 |
-| | sea leg | -7.0 [-9.0, -6.5] | 1.7e-06 | -1.00 | -121 [-397, 397] | 0.78 | 0.06 |
-| Sterman anchoring and adjustment | total | 0.0 [0.0, 0.0] | 0.046 | -1.00 | 25,215 [25,016, 25,311] | 1.9e-09 | 1.00 |
-| | extra stage | 0.0 [0.0, 0.0] | 0.046 | -1.00 | 25,374 [25,260, 25,466] | 1.9e-09 | 1.00 |
-| | sea leg | 0.0 [0.0, 0.0] | 1 | 0.00 | -200 [-247, -152] | 3.7e-09 | -1.00 |
-| Local LLM agent, local and shared POS | all | pending | pending | pending | pending | pending | pending |
+| Policy | Contrast | Stockout days per year | p | r | Cost without order fees | p | r | Total cost | p | r |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Tuned periodic base-stock | total | 1.5 [-1.0, 4.0] | 0.091 | 0.36 | 5,354 [5,033, 5,610] | 1.9e-09 | 1.00 | 8,994 [8,673, 9,250] | 1.9e-09 | 1.00 |
+| | extra stage | 0.5 [-1.5, 2.5] | 0.53 | 0.14 | 3,630 [3,478, 4,164] | 1.9e-09 | 1.00 | 7,270 [7,118, 7,841] | 1.9e-09 | 1.00 |
+| | sea leg | 1.0 [-2.0, 4.0] | 0.21 | 0.27 | 1,670 [1,283, 1,939] | 1.9e-09 | 1.00 | 1,670 [1,283, 1,940] | 1.9e-09 | 1.00 |
+| Tuned (s, S) | total | -2.0 [-5.5, 2.5] | 0.26 | -0.24 | 8,815 [8,576, 9,392] | 1.9e-09 | 1.00 | 8,435 [8,282, 9,088] | 1.9e-09 | 1.00 |
+| | extra stage | -6.0 [-7.5, -2.0] | 0.00029 | -0.77 | 7,050 [6,583, 7,416] | 1.9e-09 | 1.00 | 6,747 [6,233, 7,066] | 1.9e-09 | 1.00 |
+| | sea leg | 3.0 [1.0, 4.5] | 0.00018 | 0.82 | 1,944 [1,632, 2,295] | 1.7e-06 | 1.00 | 1,944 [1,632, 2,295] | 1.7e-06 | 1.00 |
+| Moving-average order-up-to, local | total | -11.0 [-12.0, -8.5] | 1.7e-06 | -1.00 | 6,892 [6,605, 7,554] | 1.9e-09 | 1.00 | 10,285 [10,037, 10,978] | 1.9e-09 | 1.00 |
+| | extra stage | -14.5 [-16.0, -12.5] | 1.7e-06 | -1.00 | 6,641 [6,302, 7,071] | 1.9e-09 | 1.00 | 10,046 [9,664, 10,488] | 1.9e-09 | 1.00 |
+| | sea leg | 4.0 [3.0, 5.0] | 2.4e-06 | 1.00 | 338 [276, 507] | 3.1e-07 | 0.93 | 338 [276, 507] | 3.1e-07 | 0.93 |
+| Moving-average order-up-to, shared POS | total | -6.0 [-6.5, -4.0] | 5.3e-06 | -1.00 | 6,021 [5,677, 6,319] | 1.9e-09 | 1.00 | 9,651 [9,317, 9,956] | 1.9e-09 | 1.00 |
+| | extra stage | 1.0 [1.0, 3.0] | 0.027 | 0.47 | 6,127 [5,627, 6,443] | 1.9e-09 | 1.00 | 9,767 [9,262, 10,083] | 1.9e-09 | 1.00 |
+| | sea leg | -7.0 [-9.0, -6.5] | 1.7e-06 | -1.00 | -126 [-407, 392] | 0.78 | 0.06 | -121 [-397, 392] | 0.78 | 0.06 |
+| Sterman anchoring and adjustment | total | 0.0 [0.0, 0.0] | 0.046 | -1.00 | 21,616 [21,396, 21,703] | 1.9e-09 | 1.00 | 25,215 [25,016, 25,311] | 1.9e-09 | 1.00 |
+| | extra stage | 0.0 [0.0, 0.0] | 0.046 | -1.00 | 21,772 [21,637, 21,871] | 1.9e-09 | 1.00 | 25,374 [25,260, 25,466] | 1.9e-09 | 1.00 |
+| | sea leg | 0.0 [0.0, 0.0] | 1 | 0.00 | -196 [-232, -152] | 1.3e-08 | -0.98 | -200 [-247, -152] | 3.7e-09 | -1.00 |
+| Local LLM agent, local and shared POS | all | pending | pending | pending | pending | pending | pending | pending | pending | pending |
 
-Source: [`results/headline/headline.md`](results/headline/headline.md), which also has the random floor, the chain means and mean differences; every scenario and metric is in [`chain_comparison.csv`](results/headline/chain_comparison.csv).
+Source: [`results/headline/headline.md`](results/headline/headline.md), which also has daily base-stock, the random floor, the chain means and mean differences; every scenario and metric is in [`chain_comparison.csv`](results/headline/chain_comparison.csv). Daily base-stock gives the same stockout and fee-free contrasts as the periodic variant. Its hub orders every day instead of on the 104 days a year whose order meets a mainland sailing, so it pays 2,600 more a year in fees in every chain, and its total-cost contrasts come out the same as well.
 
 What the decomposition shows:
 
 - **The sea leg costs service when policies forecast.** Under (s, S) and the local moving-average rule, the unreliable sailing adds a median 3 and 4 stockout days a year (r = 0.82 and 1.00). Under base-stock the 1-day median is not significant. The extra stage moves stockouts the other way for those two policies (-6 and -14.5 days), because the distributor holds stock one truck day from the retailer. That is why the total shows fewer stockouts in the double-insular chain under these policies: the stage hides the sailing.
-- **The bullwhip effect comes from the stage, not the sea.** Hub bullwhip under the local moving-average rule is 6.3 in both three-stage chains against 3.5 in the single-insular control; the sea-leg contrast is 0.00 [0.00, 0.00]. The same holds for (s, S), 20.5 and 20.5 against 15.8. Sharing point-of-sale data keeps every chain near 2.
+- **The sea leg cannot change orders under most of these policies.** Base-stock in both variants, (s, S) and the local moving-average rule order from the inventory position, and the inventory position does not depend on when goods arrive. With the same parameters a stage places the same orders on the sea leg and the land leg, and the review calendar of periodic base-stock is the same too, since both legs run daily. The sea-leg contrast of hub bullwhip is therefore 0.00 [0.00, 0.00] for those policies by construction, not as a finding: hub bullwhip is 6.3 in both three-stage chains under the local moving-average rule and 20.5 in both under (s, S). For these policies the sea leg could only act through retuned parameters. In the headline run the retailer's tuned parameters are the same in both three-stage chains, and upstream stages pass its orders through once the warm-up is over, so hub orders over the measured year are identical even where the upstream parameters were tuned differently. The leg does act in two cases. Shared-POS order-up-to retunes its cover, and its hub bullwhip is 2.0 at sea against 2.1 on land (median contrast -0.07 [-0.09, -0.07], p = 1.9e-09). Sterman's rule reacts to on-hand stock rather than only the position, and its hub bullwhip is 3.3 at sea against 3.2 on land (median contrast 0.11 [0.06, 0.15], p = 6.1e-08). What does differ between chains is the extra stage: 6.3 and 20.5 above against 3.5 and 15.8 in the single-insular control. Periodic base-stock has a hub bullwhip of 47.9 in every chain, because it puts a week's demand onto two order days; that is the review period, not amplification of a demand signal.
 - **At perfect reliability the sea leg vanishes.** With the reliability scale at 0, the sea and land legs are identical and every sea-leg contrast is exactly 0, a built-in check. At scale 3 the sea leg adds a median 17 stockout days under the local moving-average rule and 2 under base-stock ([`chain_comparison.csv`](results/headline/chain_comparison.csv)).
-- **One result I do not trust.** Under shared-POS order-up-to the sea leg removes 7 stockout days. That policy tunes its cover in whole days, which I suspect is too coarse, so I treat this as a possible tuning artefact until a finer search settles it.
+- **One result I do not trust.** Under shared-POS order-up-to the sea leg removes 7 stockout days at a fee of 10 and adds 4 at a fee of 50. That policy tunes its cover in whole days, which I suspect is too coarse, so I treat this as a possible tuning artefact until a finer search settles it.
 
-Against tuned base-stock on cost, only (s, S) is cheaper: by a median 1,533 a year in the double-insular chain (CI [-1,675, -1,272]), 1,877 in the land control and 1,005 in the single-insular control ([`policy_comparison.csv`](results/headline/policy_comparison.csv)). Sterman's rule holds so much stock that it almost never runs out, at about twice the cost.
+Against tuned periodic base-stock, no policy is cheaper at a fee of 10. (s, S) costs a median 1,067 a year more in the double-insular chain (CI [922, 1,328]), 723 more in the land control and 1,595 more in the single-insular control ([`policy_comparison.csv`](results/headline/policy_comparison.csv)). Its stockouts are no different in the double-insular chain (0.0, p = 0.79). Daily base-stock costs exactly 2,600 more, with identical stockouts. Sterman's rule holds so much stock that it almost never runs out, at about twice the cost.
 
 ![Chain decomposition](docs/figures/chain_decomposition.png)
 
 ### Sensitivity to the assumed order fee
 
-I reran the headline scenario with the fixed order cost at 10, 25 and 50, retuning every policy at each fee ([`results/order_cost_sensitivity/order_cost_sensitivity.md`](results/order_cost_sensitivity/order_cost_sensitivity.md)). The cost ranking of the six classical policies is the same at every fee in all three chains: (s, S), base-stock, shared-POS order-up-to, local order-up-to, Sterman, random. Every base-stock contrast keeps its direction and significance. Under base-stock the sea leg's cost stays at 1,670, because both three-stage chains order daily and pay the same fees; the extra stage's cost grows with the fee, from 82 % of the mean total at 10 to 93 % at 50. Two stockout findings do depend on the fee: the (s, S) sea-leg effect (+3.0 days, p = 0.00018 at 10) turns into -3.5 days with p = 0.51 at 50, and the shared-POS extra-stage effect flips from +1.0 to -10.0 days. At 50, order fees are 70 % of tuned base-stock's cost in the double-insular chain, which is why I use 10 ([`docs/decisions.md`](docs/decisions.md)).
+I reran the headline scenario with the fixed order cost at 10, 25 and 50, retuning every policy at each fee ([`results/order_cost_sensitivity/order_cost_sensitivity.md`](results/order_cost_sensitivity/order_cost_sensitivity.md)).
+
+Base-stock is insensitive by construction. In both variants each stage pays one fee per review day whatever its level, so the fee is a constant that does not change the tuned levels. Every base-stock stockout and fee-free contrast is therefore identical at 10, 25 and 50, and the total-cost contrasts grow by exactly the fee times the extra orders. The fee-free split stays at 3,829 extra stage and 1,591 sea leg in means, while the extra stage's share of the total cost difference grows from 82 % at 10 to 89 % at 25 and 93 % at 50. Daily base-stock costs 2,600, 6,500 and 13,000 more than the periodic variant, 260 wasted hub orders times the fee.
+
+Everything that involves (s, S) or shared-POS order-up-to depends on the fee:
+
+- **Cost ranking.** Periodic base-stock is the cheapest policy at 10 in all three chains. At 25, (s, S) is cheaper in the two three-stage chains (by a median 3,475 double-insular and 4,017 land control), and in the single-insular control the two do not differ (+250, p = 0.52). At 50 (s, S) is cheapest everywhere (-13,337, -12,613, -3,960). The rest of the order does not move: daily base-stock, shared-POS order-up-to, local order-up-to, Sterman, random.
+- **Shared-POS sea leg.** Stockouts flip from -7.0 days (p = 1.7e-06) at 10 and 25 to +4.0 days (p = 2.4e-06) at 50, a significant sign reversal. Its fee-free cost contrast goes from -126 (p = 0.78) to +418 (p = 3.5e-08).
+- **Shared-POS extra stage.** Stockouts flip from +1.0 day (p = 0.027) to -10.0 days (p = 1.7e-06) at 50.
+- **(s, S) sea leg.** Stockouts go from +3.0 (p = 0.00018) at 10 and +5.0 (p = 0.00029) at 25 to -3.5 (p = 0.51) at 50.
+- **(s, S) extra stage.** Stockouts go from -6.0 (p = 0.00029) at 10 and -2.5 (p = 0.0063) at 25 to -3.0 (p = 0.18) at 50, no longer significant.
+- **(s, S) total.** Stockouts are not significant at 10 (-2.0, p = 0.26) or 25 (+1.0, p = 0.16) and become significant at 50 (-2.5, p = 0.012).
+- **(s, S) against periodic base-stock, stockouts.** In the single-insular control (s, S) has +3.0 days (p = 0.00032) at 10, +1.5 (p = 0.097) at 25 and +2.5 (p = 0.031) at 50. In the land control it has -2.5 (p = 0.046) at 10 and 25 and 0.0 (p = 0.89) at 50.
+
+The random floor's extra-stage and total cost contrasts also cross p = 0.05 at 50 (p = 0.045), which says more about its variance than about the chain. Order fees are 26 % of tuned periodic base-stock's cost in the double-insular chain at 10, 47 % at 25 and 64 % at 50. I keep 10 so that the comparison is not mostly about an assumed fee ([`docs/decisions.md`](docs/decisions.md)).
 
 ![Retailer stockout days](docs/figures/stockout_days.png)
 ![Bullwhip ratio by stage](docs/figures/bullwhip_by_echelon.png)
@@ -89,7 +103,7 @@ The class takes a `PolicyContext` and implements `reset(n_episodes)` and `decide
 
 ## How this differs from LLM inventory benchmarks
 
-LLM ordering agents have been studied in the MIT Beer Game ([Long et al., arXiv:2605.17036](https://arxiv.org/abs/2605.17036)), in behavioural-bias benchmarks ([AIM-Bench, arXiv:2508.11416](https://arxiv.org/abs/2508.11416)), against OR methods and humans ([Baek et al., arXiv:2602.12631](https://arxiv.org/abs/2602.12631)), as zero-shot multi-agent systems ([InvAgent, arXiv:2407.11384](https://arxiv.org/abs/2407.11384), code at [zefang-liu/InvAgent](https://github.com/zefang-liu/InvAgent)), and in a Gymnasium benchmark of inventory controllers ([gym-invmgmt, arXiv:2605.11355](https://arxiv.org/abs/2605.11355)). Those settings use period-based lead times. This repository models the mechanism that matters for an island: goods wait on a dock for a weekday sailing that may be cancelled or late, on two legs in series, with demand following measured tourism. Every policy, the LLM agent included, is compared with tuned base-stock on identical seeds, and the LLM run replays offline from a committed cache. In a short literature search I did not find a bullwhip study set in an archipelago.
+LLM ordering agents have been studied in the MIT Beer Game ([Long et al., arXiv:2605.17036](https://arxiv.org/abs/2605.17036)), in behavioural-bias benchmarks ([AIM-Bench, arXiv:2508.11416](https://arxiv.org/abs/2508.11416)), against OR methods and humans ([Baek et al., arXiv:2602.12631](https://arxiv.org/abs/2602.12631)), as zero-shot multi-agent systems ([InvAgent, arXiv:2407.11384](https://arxiv.org/abs/2407.11384), code at [zefang-liu/InvAgent](https://github.com/zefang-liu/InvAgent)), and in a Gymnasium benchmark of inventory controllers ([gym-invmgmt, arXiv:2605.11355](https://arxiv.org/abs/2605.11355)). Those settings use period-based lead times. This repository models the mechanism that matters for an island: goods wait on a dock for a weekday sailing that may be cancelled or late, on two legs in series, with demand following measured tourism. Every policy, the LLM agent included, is compared with tuned base-stock that orders only on sailing-aligned days, on identical seeds, and the LLM run replays offline from a committed cache. In a short literature search I did not find a bullwhip study set in an archipelago.
 
 ## Model
 
@@ -126,12 +140,13 @@ Every source check, with its date, and every design choice are in [`docs/decisio
 
 Tuned policies are tuned per cell by batched coordinate search on 20 tuning seeds that never overlap the 30 evaluation seeds: 4 rounds, 9 candidates per coordinate, all candidates on the same episodes. [`tuning.csv`](results/headline/tuning.csv) lists the parameters found and the episodes simulated. A unit test checks that tuned single-stage base-stock lands within one unit of the Poisson critical-ratio quantile.
 
-- **Base-stock**: order up to a level of inventory position per stage.
-- **(s, S)**: below a reorder point, order up to a level ([Scarf 1960](#references)); differs from base-stock through the fixed order cost.
+- **Periodic base-stock** (the baseline): order up to a level of inventory position, but at each stage only on days whose order reaches the upstream stage on a sailing day of its inbound leg. The hub reviews on Monday and Friday, so that with the 1-day order delay its order reaches the supplier on the Tuesday and Saturday sailing days; stages on daily legs review every day. Its starting level covers lead time plus the longest gap between sailings.
+- **Daily base-stock**: the same rule reviewed every day. Orders placed between sailings wait on the dock and each pays a fee; I keep it as a variant to show that cost.
+- **(s, S)**: below a reorder point, order up to a level ([Scarf 1960](#references)); differs from base-stock through the fixed order cost. It gets twice the tuning episodes of base-stock because it has twice the coordinates.
 - **Sterman**: anchoring and adjustment with smoothing 0.36, stock adjustment 0.26, supply-line weight 0.34 and a desired stock of 4 days of demand; not tuned.
 - **Moving-average order-up-to**: order up to a tuned number of days of a 14-day moving average, either of incoming orders (local) or of retail demand (shared point of sale, after Chen et al. 2000).
 - **Random**: uniform between 0 and twice mean demand.
-- **LLM agent**: one chat-model call per stage and day. The model answers `{"order": N}` under a JSON schema. A malformed or out-of-bounds reply takes tuned base-stock's order and is counted as a fallback.
+- **LLM agent**: one chat-model call per stage and day. The model answers `{"order": N}` under a JSON schema. A malformed or out-of-bounds reply takes tuned periodic base-stock's order and is counted as a fallback.
 
 ## Reproducing
 
@@ -142,9 +157,9 @@ uv run bullwhip-bench run --config configs/headline.yaml
 uv run bullwhip-bench analyse --run-dir results/headline --figures-dir docs/figures
 ```
 
-The classical grid covers 3 chains, 2 demand processes, 3 reliability scales, 6 policies and 30 seeds. It took 108 s, and a second run produced byte-identical `episodes.csv`, `tuning.csv` and `trajectories.csv.gz`. `bullwhip-bench fetch-tourism` re-downloads the ISTAC series.
+The classical grid covers 3 chains, 2 demand processes, 3 reliability scales, 7 policies and 30 seeds. It took 71 s, and a second run produced byte-identical `episodes.csv`, `tuning.csv` and `trajectories.csv.gz`. `bullwhip-bench fetch-tourism` re-downloads the ISTAC series.
 
-The order-fee sensitivity runs the seasonal, base-reliability scenario at three fees, about 20 s each:
+The order-fee sensitivity runs the seasonal, base-reliability scenario at three fees, about 13 s each:
 
 ```bash
 for fee in 10 25 50; do
@@ -165,7 +180,7 @@ ollama pull hf.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF:Q4_K_M
 uv run bullwhip-bench run --config configs/llm_headline.yaml
 ```
 
-That grid is deliberately small: seasonal demand, base reliability, the double-insular chain and the single-insular control, local versus shared point-of-sale information, 10 seeds each, with tuned base-stock on the same seeds as the paired baseline. It leaves out the land control, so it can fill the total contrast but not its decomposition. It makes 42,000 model calls: 420 days times 5 stages (3 + 2) times 10 seeds times 2 regimes. The four recorded demo calls averaged 43.4 s each on my shared CPU, almost all of it generating 8 output tokens, so the grid would take about 21 days here. Replies go into `data/llm_cache/llm_headline.jsonl`, so the run can be stopped and resumed, and once recorded it replays offline with `--cache-mode replay`.
+That grid is deliberately small: seasonal demand, base reliability, the double-insular chain and the single-insular control, local versus shared point-of-sale information, 10 seeds each, with tuned periodic base-stock on the same seeds as the paired baseline. It leaves out the land control, so it can fill the total contrast but not its decomposition. It makes 42,000 model calls: 420 days times 5 stages (3 + 2) times 10 seeds times 2 regimes. The four recorded demo calls averaged 43.4 s each on my shared CPU, almost all of it generating 8 output tokens, so the grid would take about 21 days here. Replies go into `data/llm_cache/llm_headline.jsonl`, so the run can be stopped and resumed, and once recorded it replays offline with `--cache-mode replay`.
 
 A four-call demo shows the whole LLM path with the real model and needs neither Ollama nor the network:
 
@@ -182,13 +197,14 @@ It replays [`data/llm_cache/llm_replay.jsonl`](data/llm_cache/llm_replay.jsonl),
 - Sailing calendars are assumptions informed by booking and aggregator pages; no operator publishes a machine-readable timetable. Puertos del Estado traffic statistics exist, but their terms forbid redistribution, so the model does not use them.
 - The supplier has unlimited capacity, demand is Poisson, and no leg carries a freight cost, so the sea leg's cost here is only the inventory it induces.
 - The moving-average policies tune their cover in whole days. I suspect this coarseness drives the swings in the reliability sweep and the shared-POS sea-leg result; I have not tested that.
-- Stockout-day contrasts of (s, S) and shared-POS order-up-to depend on the assumed fixed order cost; base-stock's do not.
+- Stockout-day contrasts and the cost ranking of (s, S) and shared-POS order-up-to depend on the assumed fixed order cost. Base-stock's do not, by construction: it pays one fee per review day whatever its level.
 - Sterman's parameters are fixed values typical of the subjects' fits in Sterman (1989), with a desired stock that I chose for daily periods.
 - The LLM results are pending.
 
 ## What did not work
 
-- A fixed order cost of 50 made order fees 70 % of tuned base-stock's cost in the double-insular chain (67 % in the single-insular control), and (s, S) then beat base-stock by a median 26,337 a year. Every comparison against base-stock would have been against a straw man, so I use 10, where fees are 32 % ([`order_cost_sensitivity.md`](results/order_cost_sensitivity/order_cost_sensitivity.md)).
+- Daily base-stock was my first baseline. Its hub placed 364 orders a year against 104 mainland sailings, and the 260 orders between sailings only waited on the dock, at 2,600 a year in fees. Against it, (s, S) looked cheaper by a median 1,533 a year in the double-insular chain (commit 2c1368e). Against the calendar-aware periodic variant, (s, S) costs 1,067 more.
+- A fixed order cost of 50 makes order fees 64 % of tuned periodic base-stock's cost in the double-insular chain (56 % in the single-insular control), and (s, S) then beats it by a median 13,337 a year. Most of the comparison would then be about an assumed fee, so I use 10, where fees are 26 % ([`order_cost_sensitivity.md`](results/order_cost_sensitivity/order_cost_sensitivity.md)).
 - (s, S) tuning that started from an order quantity of one week stalled at a policy that cost more than base-stock, which (s, S) nearly contains as a special case. Starting from one day of demand fixed it.
 - The 3B Qwen model generated at 5 to 6 s per token on this CPU, and the 1.5B model at about 4 s per token under similar load: both too slow for the LLM grid within this round of work.
 
