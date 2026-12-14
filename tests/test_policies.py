@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import numpy as np
 import pytest
 from builders import flat_bench
@@ -63,3 +65,12 @@ def test_external_policy_loads_by_import_path() -> None:
 def test_unknown_policies_are_rejected(name: str, message: str) -> None:
     with pytest.raises(UnknownPolicyError, match=message):
         resolve_policy(name)
+
+
+def test_external_policy_loads_from_a_file_path() -> None:
+    path = Path(__file__).resolve().parent.parent / "examples" / "order_what_arrives.py"
+
+    spec = resolve_policy(f"{path}:OrderWhatArrives")
+
+    assert spec.name.endswith(":OrderWhatArrives")
+    assert not spec.tunable
