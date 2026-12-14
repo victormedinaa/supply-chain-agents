@@ -36,6 +36,7 @@ from bullwhip_bench.run_record import (
     collect_metadata,
     write_run_record,
 )
+from bullwhip_bench.sensitivity import SweepError, write_sweep
 
 logger = logging.getLogger(__name__)
 
@@ -74,6 +75,16 @@ def build_parser() -> argparse.ArgumentParser:
         ),
     )
     _add_analyse_options(analyse)
+    sweep = subcommands.add_parser(
+        "compare-order-costs",
+        help="compare analysed runs that differ only in the fixed order cost",
+        description=(
+            "Read config.yaml, summary.csv, chain_comparison.csv and policy_comparison.csv "
+            "of each RUN_DIR and write chain_contrasts.csv, policy_contrasts.csv, "
+            "policy_ranking.csv and order_cost_sensitivity.md to OUTPUT_DIR."
+        ),
+    )
+    _add_sweep_options(sweep)
     subcommands.add_parser(
         "list-policies",
         help="list registered policies",
@@ -126,6 +137,22 @@ def _add_analyse_options(analyse: argparse.ArgumentParser) -> None:
     )
     analyse.add_argument(
         "--seed", type=int, default=0, help="seed of the bootstrap resampling (default: 0)"
+    )
+
+
+def _add_sweep_options(sweep: argparse.ArgumentParser) -> None:
+    sweep.add_argument(
+        "--run-dirs",
+        type=Path,
+        nargs="+",
+        required=True,
+        help="two or more analysed run directories, one per fixed order cost",
+    )
+    sweep.add_argument(
+        "--output-dir",
+        type=Path,
+        required=True,
+        help="where to write the sweep tables, e.g. results/order_cost_sensitivity",
     )
 
 
@@ -230,6 +257,9 @@ def _dispatch(args: argparse.Namespace, make_client: ClientFactory) -> None:
     elif args.command == "analyse":
         for path in run_analysis(args):
             logger.info("wrote %s", path)
+    elif args.command == "compare-order-costs":
+        for path in write_sweep(args.run_dirs, args.output_dir):
+            logger.info("wrote %s", path)
     elif args.command == "fetch-tourism":
         written = run_fetch_tourism(args, make_client)
         logger.info("wrote %s (%s)", written, ATTRIBUTION)
@@ -248,7 +278,7 @@ def main(argv: Sequence[str] | None = None, make_client: ClientFactory = _defaul
     args = build_parser().parse_args(argv)
     try:
         _dispatch(args, make_client)
-    except ConfigError as error:
+    except (ConfigError, SweepError) as error:
         logger.error("%s", error)
         return EXIT_USAGE
     except (IstacError, ChatError, CacheMissError) as error:
