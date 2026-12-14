@@ -1,10 +1,17 @@
-"""Run configuration, loaded from YAML and validated with pydantic."""
+"""Run configuration, loaded from YAML and validated with pydantic.
+
+Every default below is an assumed value unless its docstring names a source;
+``docs/decisions.md`` lists the sources and the date they were checked.
+"""
 
 from enum import StrEnum
 from pathlib import Path
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
+
+WEEKDAYS = frozenset(range(7))
+MONDAY_TO_SUNDAY = (0, 1, 2, 3, 4, 5, 6)
 
 
 class CapitalIsland(StrEnum):
@@ -24,16 +31,138 @@ class NonCapitalIsland(StrEnum):
     EL_HIERRO = "El Hierro"
 
 
-class ChainConfig(BaseModel):
-    """Geography of the serial chain: mainland supplier, hub island, destination island."""
+class ChainKind(StrEnum):
+    """Topology of the serial chain.
+
+    ``double_insular``: mainland supplier, hub, distributor on the destination
+    island, retailer. ``control``: the same chain with the retailer served by
+    truck straight from the hub, so there is no inter-island leg.
+    """
+
+    DOUBLE_INSULAR = "double_insular"
+    CONTROL = "control"
+
+
+class DemandKind(StrEnum):
+    """Retail demand process: tourism-seasonal or constant mean."""
+
+    SEASONAL = "seasonal"
+    FLAT = "flat"
+
+
+class Frozen(BaseModel):
+    """Base for immutable config sections that reject unknown keys."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
+
+
+class ChainConfig(Frozen):
+    """Geography of the serial chain: mainland supplier, hub island, destination island."""
 
     hub_island: CapitalIsland
     destination_island: NonCapitalIsland
 
 
-class RunConfig(BaseModel):
+class RouteConfig(Frozen):
+    """Sailing calendar and reliability of one transport leg.
+
+    Attributes
+    ----------
+    sailing_weekdays
+        Weekdays with a departure, Monday = 0. Goods wait on the dock until one.
+    transit_days
+        Days from departure to arrival when the sailing is on time.
+    order_delay_days
+        Days an order takes to reach the upstream stage (information delay).
+    cancellation_probability
+        Probability that a scheduled sailing is cancelled; its load waits for the next.
+    delay_probability
+        Probability that a sailing that departs arrives late.
+    max_delay_days
+        A late sailing arrives a uniform 1 to ``max_delay_days`` days late.
+    """
+
+    sailing_weekdays: tuple[int, ...] = Field(min_length=1)
+    transit_days: int = Field(ge=1, le=14)
+    order_delay_days: int = Field(default=1, ge=1, le=7)
+    cancellation_probability: float = Field(default=0.0, ge=0.0, le=1.0)
+    delay_probability: float = Field(default=0.0, ge=0.0, le=1.0)
+    max_delay_days: int = Field(default=1, ge=1, le=7)
+
+    @model_validator(mode="after")
+    def _weekdays_are_valid(self) -> "RouteConfig":
+        if not set(self.sailing_weekdays) <= WEEKDAYS:
+            raise ValueError("sailing_weekdays must be integers in 0..6 (Monday = 0)")
+        return self
+
+
+class RoutesConfig(Frozen):
+    """The three legs. Defaults are assumed values, see ``docs/decisions.md``."""
+
+    mainland: RouteConfig = RouteConfig(
+        sailing_weekdays=(1, 5),
+        transit_days=2,
+        cancellation_probability=0.02,
+        delay_probability=0.10,
+        max_delay_days=2,
+    )
+    inter_island: RouteConfig = RouteConfig(
+        sailing_weekdays=MONDAY_TO_SUNDAY,
+        transit_days=1,
+        cancellation_probability=0.04,
+        delay_probability=0.10,
+        max_delay_days=1,
+    )
+    local_truck: RouteConfig = RouteConfig(sailing_weekdays=MONDAY_TO_SUNDAY, transit_days=1)
+
+
+class EchelonCost(Frozen):
+    """Costs of one stage, in cost units per unit-day or per order."""
+
+    holding: float = Field(ge=0.0)
+    backorder: float = Field(ge=0.0)
+    fixed_order: float = Field(default=0.0, ge=0.0)
+
+
+class CostsConfig(Frozen):
+    """Per-role costs. Only roles present in the chain are used."""
+
+    retailer: EchelonCost = EchelonCost(holding=1.0, backorder=9.0, fixed_order=50.0)
+    distributor: EchelonCost = EchelonCost(holding=0.8, backorder=3.0, fixed_order=50.0)
+    hub: EchelonCost = EchelonCost(holding=0.6, backorder=3.0, fixed_order=50.0)
+
+
+class DemandConfig(Frozen):
+    """Daily retail demand: Poisson with a monthly seasonal index.
+
+    Attributes
+    ----------
+    base_mean_per_day
+        Mean daily demand in units, before the seasonal index.
+    seasonality_file
+        CSV of monthly tourist arrivals (columns ``month,tourists``); the index is
+        each calendar month's mean divided by the mean over all months.
+    """
+
+    base_mean_per_day: float = Field(default=20.0, gt=0.0)
+    seasonality_file: Path = Path("data/istac_turistas_fuerteventura.csv")
+
+
+class SimulationConfig(Frozen):
+    """Episode clock.
+
+    The episode starts ``warmup_days`` before ``start_day_of_year``; metrics and
+    costs ignore the warm-up.
+    """
+
+    horizon_days: int = Field(default=364, ge=7)
+    warmup_days: int = Field(default=56, ge=0)
+    start_day_of_year: int = Field(default=0, ge=0, lt=365)
+    start_weekday: int = Field(default=0, ge=0, lt=7)
+    initial_cover_days: float = Field(default=7.0, ge=0.0)
+
+
+class RunConfig(Frozen):
     """Top-level configuration of one run.
 
     Attributes
@@ -48,12 +177,14 @@ class RunConfig(BaseModel):
         Geography of the chain.
     """
 
-    model_config = ConfigDict(frozen=True, extra="forbid")
-
     name: str = Field(min_length=1, pattern=r"^[A-Za-z0-9_.-]+$")
     seed: int = Field(ge=0, lt=2**32)
     output_dir: Path
     chain: ChainConfig
+    routes: RoutesConfig = RoutesConfig()
+    costs: CostsConfig = CostsConfig()
+    demand: DemandConfig = DemandConfig()
+    simulation: SimulationConfig = SimulationConfig()
 
     @property
     def run_dir(self) -> Path:
