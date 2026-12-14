@@ -1,12 +1,15 @@
 chain,demand,reliability_scale,policy,parameters,tuning_mean_cost,episodes_simulated
+double_insular,seasonal,1.0,periodic_base_stock,"[51.0, 59.0, 130.0]",65065.85,2160
 double_insular,seasonal,1.0,base_stock,"[51.0, 59.0, 130.0]",78065.85,2160
 double_insular,seasonal,1.0,s_S,"[39.0, 40.0, 120.0, 38.0, 18.0, 16.0]",51856.26,4320
 double_insular,seasonal,1.0,ma_order_up_to,"[3.0, 3.0, 7.0]",81178.13,2160
 double_insular,seasonal,1.0,shared_pos_order_up_to,"[3.0, 3.0, 6.0]",81009.72,2160
+land_control,seasonal,1.0,periodic_base_stock,"[51.0, 51.0, 132.0]",63159.079999999994,2160
 land_control,seasonal,1.0,base_stock,"[51.0, 51.0, 132.0]",76159.07999999999,2160
 land_control,seasonal,1.0,s_S,"[38.0, 35.0, 100.0, 35.0, 18.0, 34.0]",50571.44,4320
 land_control,seasonal,1.0,ma_order_up_to,"[3.0, 3.0, 7.0]",80644.76,2160
 land_control,seasonal,1.0,shared_pos_order_up_to,"[3.0, 3.0, 6.0]",80221.61,2160
+control,seasonal,1.0,periodic_base_stock,"[51.0, 132.0]",41180.37000000001,1440
 control,seasonal,1.0,base_stock,"[51.0, 132.0]",54180.37000000001,1440
 control,seasonal,1.0,s_S,"[38.0, 120.0, 38.0, 14.0]",37441.83,2880
 control,seasonal,1.0,ma_order_up_to,"[3.0, 6.0]",56876.72000000001,1440
