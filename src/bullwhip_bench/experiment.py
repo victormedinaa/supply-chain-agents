@@ -227,7 +227,7 @@ class CellRunner:
                         "policy": name,
                         "role": role.value,
                         "day": np.arange(trajectory.demand.shape[1]),
-                        "demand": trajectory.demand[0],
+                        "retail_demand": trajectory.demand[0],
                         "order": trajectory.orders[0, stage],
                         "on_hand": trajectory.on_hand[0, stage],
                         "backlog": trajectory.backlog[0, stage],

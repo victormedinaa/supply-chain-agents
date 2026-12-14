@@ -13,7 +13,9 @@ def test_both_chains_see_the_same_demand(smoke_config_path: Path) -> None:
     tables = run_experiment(config.model_copy(update={"experiment": experiment}), StubChat())
 
     retail = tables.trajectories[tables.trajectories["role"] == "retailer"]
-    by_chain = {chain: frame["demand"].to_numpy() for chain, frame in retail.groupby("chain")}
+    by_chain = {
+        chain: frame["retail_demand"].to_numpy() for chain, frame in retail.groupby("chain")
+    }
     np.testing.assert_array_equal(by_chain["double_insular"], by_chain["control"])
 
 
