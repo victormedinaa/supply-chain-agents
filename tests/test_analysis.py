@@ -12,7 +12,7 @@ from bullwhip_bench.analysis import (
 
 def synthetic_episodes() -> pd.DataFrame:
     rows = []
-    for chain, extra in (("double_insular", 3), ("control", 0)):
+    for chain, extra in (("double_insular", 3), ("land_control", 1), ("control", 0)):
         for policy, cost in (("base_stock", 100.0), ("sterman", 150.0)):
             for seed in range(6):
                 rows.append(
@@ -22,11 +22,11 @@ def synthetic_episodes() -> pd.DataFrame:
                         "reliability_scale": 1.0,
                         "policy": policy,
                         "seed_index": seed,
-                        "total_cost": cost + seed,
+                        "total_cost": cost + seed + 10 * extra,
                         "fill_rate": 0.9,
                         "retailer_stockout_days": seed + extra,
                         "bullwhip_retailer": 1.0,
-                        "bullwhip_distributor": 2.0 if chain == "double_insular" else np.nan,
+                        "bullwhip_distributor": np.nan if chain == "control" else 2.0,
                         "bullwhip_hub": 4.0,
                     }
                 )
@@ -37,9 +37,30 @@ def test_chain_comparison_pairs_by_seed() -> None:
     table = chain_comparisons(synthetic_episodes(), np.random.default_rng(0))
 
     primary = table[(table["metric"] == "retailer_stockout_days") & (table["policy"] == "sterman")]
-    assert primary["median_difference"].item() == pytest.approx(3.0)
-    assert primary["rank_biserial"].item() == pytest.approx(1.0)
-    assert primary["n_pairs"].item() == 6
+    by_contrast = primary.set_index("contrast")
+    assert by_contrast.loc["total", "median_difference"] == pytest.approx(3.0)
+    assert by_contrast.loc["extra_stage", "median_difference"] == pytest.approx(1.0)
+    assert by_contrast.loc["sea_leg", "median_difference"] == pytest.approx(2.0)
+    assert by_contrast.loc["total", "rank_biserial"] == pytest.approx(1.0)
+    assert set(primary["n_pairs"]) == {6}
+
+
+def test_contrast_means_add_up_to_the_total() -> None:
+    table = chain_comparisons(synthetic_episodes(), np.random.default_rng(0))
+
+    costs = table[(table["metric"] == "total_cost") & (table["policy"] == "base_stock")]
+    difference = (costs["mean_first"] - costs["mean_second"]).set_axis(costs["contrast"])
+    assert difference["total"] == pytest.approx(difference["extra_stage"] + difference["sea_leg"])
+    assert difference["total"] == pytest.approx(30.0)
+
+
+def test_contrasts_without_both_chains_are_skipped() -> None:
+    episodes = synthetic_episodes()
+    episodes = episodes[episodes["chain"] != "land_control"]
+
+    table = chain_comparisons(episodes, np.random.default_rng(0))
+
+    assert set(table["contrast"]) == {"total"}
 
 
 def test_policy_comparison_is_relative_to_base_stock() -> None:
@@ -47,7 +68,7 @@ def test_policy_comparison_is_relative_to_base_stock() -> None:
 
     costs = table[table["metric"] == "total_cost"]
     assert set(costs["policy"]) == {"sterman"}
-    assert costs["median_difference"].tolist() == [50.0, 50.0]
+    assert costs["median_difference"].tolist() == [50.0, 50.0, 50.0]
 
 
 def test_summary_and_headline_report_means() -> None:
@@ -57,4 +78,5 @@ def test_summary_and_headline_report_means() -> None:
 
     base = summary[(summary["policy"] == "base_stock") & (summary["chain"] == "control")]
     assert base["retailer_stockout_days_mean"].item() == pytest.approx(2.5)
-    assert "| base_stock | 6 | 5.5 ± 1.9 | 2.5 ± 1.9 | 3.0 [3.0, 3.0]" in headline
+    assert "| base_stock | 6 | 5.5 ± 1.9 | 3.5 ± 1.9 | 2.5 ± 1.9 |" in headline
+    assert "| base_stock | sea_leg | 6 | 2.0 | 2.0 [2.0, 2.0] | 0.031 | 1.00 | 20 |" in headline

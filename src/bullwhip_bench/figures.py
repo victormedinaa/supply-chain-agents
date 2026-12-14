@@ -11,7 +11,14 @@ import pandas as pd
 from matplotlib.axes import Axes
 from matplotlib.figure import Figure
 
-from bullwhip_bench.analysis import HEADLINE_DEMAND, HEADLINE_RELIABILITY, PRIMARY_METRIC
+from bullwhip_bench.analysis import (
+    CHAIN_CONTRASTS,
+    COST_METRIC,
+    HEADLINE_DEMAND,
+    HEADLINE_RELIABILITY,
+    PRIMARY_METRIC,
+    TOTAL_CONTRAST,
+)
 from bullwhip_bench.chain import Role
 from bullwhip_bench.config import ChainKind
 
@@ -39,7 +46,11 @@ OTHER_COLOUR = "#666666"
 DEMAND_COLOUR = "#9c9c9c"
 TEXT_COLOUR = "#191919"
 GRID_COLOUR = "#e7e7e7"
-CHAIN_COLOURS = {ChainKind.DOUBLE_INSULAR.value: PALETTE[0], ChainKind.CONTROL.value: PALETTE[1]}
+CHAIN_COLOURS = {
+    ChainKind.DOUBLE_INSULAR.value: PALETTE[0],
+    ChainKind.LAND_CONTROL.value: PALETTE[2],
+    ChainKind.CONTROL.value: PALETTE[1],
+}
 ROLE_COLOURS = {
     Role.RETAILER.value: PALETTE[0],
     Role.DISTRIBUTOR.value: PALETTE[1],
@@ -110,17 +121,23 @@ def _plot_policy_orders(axes: Axes, frame: pd.DataFrame) -> None:
     _style(axes)
 
 
+def _present_chains(data: pd.DataFrame) -> list[str]:
+    present = set(data["chain"])
+    return [chain for chain in CHAIN_COLOURS if chain in present]
+
+
 def plot_stockout_days(summary: pd.DataFrame, path: Path) -> None:
-    """Mean retailer stockout days per policy, double-insular next to control, 95 % normal CI."""
+    """Mean retailer stockout days per policy and chain, 95 % normal CI."""
     data = _headline(summary)
     policies = _ordered(data["policy"])
+    chains = _present_chains(data)
     positions = np.arange(len(policies))
-    width = 0.38
+    width = 0.8 / len(chains)
     figure = Figure(figsize=(8, 3.6))
     axes = figure.subplots()
-    for offset, (chain, colour) in zip(
-        (-width / 2, width / 2), CHAIN_COLOURS.items(), strict=True
-    ):
+    for slot, chain in enumerate(chains):
+        offset = (slot - (len(chains) - 1) / 2) * width
+        colour = CHAIN_COLOURS[chain]
         rows = data[data["chain"] == chain].set_index("policy").reindex(policies)
         mean = rows[f"{PRIMARY_METRIC}_mean"].to_numpy()
         spread = rows[f"{PRIMARY_METRIC}_std"] / np.sqrt(rows[f"{PRIMARY_METRIC}_count"])
@@ -147,9 +164,10 @@ def plot_stockout_days(summary: pd.DataFrame, path: Path) -> None:
 def plot_bullwhip_by_echelon(summary: pd.DataFrame, path: Path) -> None:
     """Mean bullwhip ratio per stage and policy, one panel per chain, log scale."""
     data = _headline(summary)
-    figure = Figure(figsize=(9, 3.6))
-    panels = figure.subplots(1, 2, sharey=True)
-    for axes, chain in zip(panels, CHAIN_COLOURS, strict=True):
+    chains = _present_chains(data)
+    figure = Figure(figsize=(4.5 * len(chains), 3.6))
+    panels = figure.subplots(1, len(chains), sharey=True, squeeze=False)[0]
+    for axes, chain in zip(panels, chains, strict=True):
         rows = data[data["chain"] == chain]
         roles = _roles_with_bullwhip(rows)
         for policy in _ordered(rows["policy"]):
@@ -162,7 +180,7 @@ def plot_bullwhip_by_echelon(summary: pd.DataFrame, path: Path) -> None:
         axes.set_title(chain.replace("_", "-"), fontsize=9, loc="left")
         _style(axes)
     panels[0].set_ylabel("Var(orders) / Var(retail demand)", fontsize=8)
-    panels[1].legend(frameon=False, fontsize=7, loc="upper left", bbox_to_anchor=(1.0, 1.0))
+    panels[-1].legend(frameon=False, fontsize=7, loc="upper left", bbox_to_anchor=(1.0, 1.0))
     figure.suptitle("Bullwhip ratio by stage, seasonal demand, base reliability", fontsize=10)
     _save(figure, path)
 
@@ -179,6 +197,7 @@ def plot_reliability_sensitivity(chains: pd.DataFrame, path: Path) -> None:
     """
     data = chains[
         (chains["metric"] == PRIMARY_METRIC)
+        & (chains["contrast"] == TOTAL_CONTRAST)
         & (chains["demand"] == HEADLINE_DEMAND)
         & (chains["policy"] != FLOOR_POLICY)
     ]
@@ -213,6 +232,56 @@ def plot_reliability_sensitivity(chains: pd.DataFrame, path: Path) -> None:
     _save(figure, path)
 
 
+CONTRAST_COLOURS = {
+    contrast.name: colour
+    for contrast, colour in zip(
+        CHAIN_CONTRASTS, (TEXT_COLOUR, PALETTE[2], PALETTE[0]), strict=True
+    )
+}
+DECOMPOSITION_PANELS = ((PRIMARY_METRIC, "retailer stockout days"), (COST_METRIC, "cost"))
+
+
+def plot_decomposition(chains: pd.DataFrame, path: Path) -> None:
+    """Median paired difference per policy for each chain contrast, 95 % bootstrap CI.
+
+    The random floor is left out for the same reason as in the reliability sweep.
+    """
+    data = _headline(chains)
+    data = data[data["policy"] != FLOOR_POLICY]
+    policies = _ordered(data["policy"])
+    positions = np.arange(len(policies))
+    contrasts = [name for name in CONTRAST_COLOURS if name in set(data["contrast"])]
+    width = 0.8 / len(contrasts)
+    figure = Figure(figsize=(10, 3.8))
+    panels = figure.subplots(1, len(DECOMPOSITION_PANELS))
+    for axes, (metric, label) in zip(panels, DECOMPOSITION_PANELS, strict=True):
+        for slot, contrast in enumerate(contrasts):
+            rows = data[(data["metric"] == metric) & (data["contrast"] == contrast)]
+            rows = rows.set_index("policy").reindex(policies)
+            centre = rows["median_difference"].to_numpy()
+            errors = np.vstack([centre - rows["ci_low"], rows["ci_high"] - centre])
+            axes.errorbar(
+                positions + (slot - (len(contrasts) - 1) / 2) * width,
+                centre,
+                yerr=errors,
+                fmt="o",
+                markersize=5,
+                capsize=3,
+                color=CONTRAST_COLOURS[contrast],
+                label=contrast.replace("_", " "),
+            )
+        axes.axhline(0.0, color=DEMAND_COLOUR, linewidth=1)
+        axes.set_xticks(positions, policies, rotation=20, ha="right")
+        axes.set_ylabel(f"paired difference in {label}", fontsize=8)
+        _style(axes)
+    panels[0].legend(frameon=False, fontsize=8)
+    figure.suptitle(
+        "Total = extra stage + sea leg, seasonal demand, base reliability, median and 95 % CI",
+        fontsize=10,
+    )
+    _save(figure, path)
+
+
 def _save(figure: Figure, path: Path, bottom_margin: float = 0.0) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     figure.tight_layout(rect=(0.0, bottom_margin, 1.0, 1.0))
@@ -232,7 +301,10 @@ def write_figures(
         written += [directory / "stockout_days.png", directory / "bullwhip_by_echelon.png"]
         plot_stockout_days(summary, written[-2])
         plot_bullwhip_by_echelon(summary, written[-1])
-    if not chains.empty:
+    if not _headline(chains).empty:
+        written.append(directory / "chain_decomposition.png")
+        plot_decomposition(chains, written[-1])
+    if not chains.empty and (chains["contrast"] == TOTAL_CONTRAST).any():
         written.append(directory / "reliability_sensitivity.png")
         plot_reliability_sensitivity(chains, written[-1])
     return written

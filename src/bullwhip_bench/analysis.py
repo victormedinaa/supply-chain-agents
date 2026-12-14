@@ -4,10 +4,14 @@ Pre-registered primary comparison: retailer stockout days in the
 double-insular chain minus the control chain, on identical seeds, per policy,
 under seasonal demand and the base reliability scale. Every other comparison
 is secondary.
+
+The stage-matched land control splits that difference in two paired
+contrasts whose means add up to the total: ``extra_stage`` (land control
+minus control) and ``sea_leg`` (double-insular minus land control).
 """
 
 from collections.abc import Iterator
-from dataclasses import asdict
+from dataclasses import asdict, dataclass
 from pathlib import Path
 
 import numpy as np
@@ -17,7 +21,14 @@ from bullwhip_bench.config import ChainKind, DemandKind
 from bullwhip_bench.statistics import paired_comparison
 
 PRIMARY_METRIC = "retailer_stockout_days"
-CHAIN_METRICS = ("retailer_stockout_days", "fill_rate", "bullwhip_retailer", "bullwhip_hub")
+COST_METRIC = "total_cost"
+CHAIN_METRICS = (
+    "retailer_stockout_days",
+    "total_cost",
+    "fill_rate",
+    "bullwhip_retailer",
+    "bullwhip_hub",
+)
 POLICY_METRICS = ("total_cost", "retailer_stockout_days")
 SUMMARY_METRICS = (
     "total_cost",
@@ -34,6 +45,24 @@ HEADLINE_DEMAND = DemandKind.SEASONAL.value
 HEADLINE_RELIABILITY = 1.0
 MIN_PAIRS = 2
 CELL = ["chain", "demand", "reliability_scale", "policy"]
+TOTAL_CONTRAST = "total"
+
+
+@dataclass(frozen=True)
+class ChainContrast:
+    """A paired chain difference, ``first`` minus ``second``."""
+
+    name: str
+    first: ChainKind
+    second: ChainKind
+
+
+CHAIN_CONTRASTS = (
+    ChainContrast(TOTAL_CONTRAST, ChainKind.DOUBLE_INSULAR, ChainKind.CONTROL),
+    ChainContrast("extra_stage", ChainKind.LAND_CONTROL, ChainKind.CONTROL),
+    ChainContrast("sea_leg", ChainKind.DOUBLE_INSULAR, ChainKind.LAND_CONTROL),
+)
+CHAIN_ORDER = (ChainKind.DOUBLE_INSULAR, ChainKind.LAND_CONTROL, ChainKind.CONTROL)
 SCENARIO = ["demand", "reliability_scale"]
 
 
@@ -60,20 +89,20 @@ def _paired(
 
 
 def chain_comparisons(episodes: pd.DataFrame, rng: np.random.Generator) -> pd.DataFrame:
-    """Double-insular minus control, paired by seed, per demand, reliability and policy."""
+    """Every chain contrast whose two chains ran, paired by seed, per scenario and policy."""
     rows = []
     for (demand, scale, policy), group in episodes.groupby(
         ["demand", "reliability_scale", "policy"]
     ):
-        double = group[group["chain"] == ChainKind.DOUBLE_INSULAR.value]
-        control = group[group["chain"] == ChainKind.CONTROL.value]
-        for metric in CHAIN_METRICS:
-            columns = ["seed_index", metric]
-            row = _paired(double[columns], control[columns], metric, rng)
-            if row is not None:
-                rows.append(
-                    {"demand": demand, "reliability_scale": scale, "policy": policy, **row}
-                )
+        labels = {"demand": demand, "reliability_scale": scale, "policy": policy}
+        for contrast in CHAIN_CONTRASTS:
+            first = group[group["chain"] == contrast.first.value]
+            second = group[group["chain"] == contrast.second.value]
+            for metric in CHAIN_METRICS:
+                columns = ["seed_index", metric]
+                row = _paired(first[columns], second[columns], metric, rng)
+                if row is not None:
+                    rows.append({**labels, "contrast": contrast.name, **row})
     return pd.DataFrame(rows)
 
 
@@ -100,38 +129,86 @@ def _other_policies(group: pd.DataFrame) -> Iterator[tuple[str, pd.DataFrame]]:
             yield str(policy), candidate
 
 
-def headline_table(summary: pd.DataFrame, chains: pd.DataFrame) -> str:
-    """Markdown table of the primary comparison and hub bullwhip, one row per policy."""
-    focus = (summary["demand"] == HEADLINE_DEMAND) & (
-        summary["reliability_scale"] == HEADLINE_RELIABILITY
+def _headline_focus(frame: pd.DataFrame) -> pd.DataFrame:
+    focus = (frame["demand"] == HEADLINE_DEMAND) & (
+        frame["reliability_scale"] == HEADLINE_RELIABILITY
     )
-    cells = summary[focus].set_index(["policy", "chain"])
-    primary = chains[
-        (chains["demand"] == HEADLINE_DEMAND)
-        & (chains["reliability_scale"] == HEADLINE_RELIABILITY)
-        & (chains["metric"] == PRIMARY_METRIC)
-    ].set_index("policy")
-    lines = [
-        "| Policy | n | Retailer stockout days, double | Control | Median difference [95 % CI] "
-        "| Wilcoxon p | Rank-biserial r | Hub bullwhip, double | Control |",
-        "|---|---|---|---|---|---|---|---|---|",
+    return frame[focus]
+
+
+def headline_table(summary: pd.DataFrame, chains: pd.DataFrame) -> str:
+    """Markdown tables of chain means and of the paired decomposition, headline scenario."""
+    cells = _headline_focus(summary)
+    present = [chain for chain in CHAIN_ORDER if chain.value in set(cells["chain"])]
+    return (
+        means_table(cells.set_index(["policy", "chain"]), present)
+        + "\n"
+        + decomposition_table(_headline_focus(chains))
+    )
+
+
+def means_table(cells: pd.DataFrame, chains: list[ChainKind]) -> str:
+    """Mean ± standard deviation per policy and chain of stockouts, cost and hub bullwhip."""
+    metrics = (
+        (PRIMARY_METRIC, "retailer stockout days", 1),
+        (COST_METRIC, "cost", 0),
+        ("bullwhip_hub", "hub bullwhip", 1),
+    )
+    header = ["Policy", "n"] + [
+        f"{label}, {chain.value}" for _, label, _ in metrics for chain in chains
     ]
-    for policy in primary.index:
-        lines.append(_headline_row(policy, cells, primary.loc[policy]))
+    lines = [_markdown_row(header), _markdown_row(["---"] * len(header))]
+    for policy in sorted(set(cells.index.get_level_values("policy"))):
+        first = _cell(cells, policy, chains[0])
+        values = [policy, str(int(first[f"{PRIMARY_METRIC}_count"]))]
+        for metric, _, digits in metrics:
+            values += [_mean_sd(_cell(cells, policy, chain), metric, digits) for chain in chains]
+        lines.append(_markdown_row(values))
     return "\n".join(lines) + "\n"
 
 
-def _headline_row(policy: str, cells: pd.DataFrame, primary: pd.Series) -> str:
-    double = _cell(cells, policy, ChainKind.DOUBLE_INSULAR)
-    control = _cell(cells, policy, ChainKind.CONTROL)
-    interval = f"[{primary['ci_low']:.1f}, {primary['ci_high']:.1f}]"
-    return (
-        f"| {policy} | {int(primary['n_pairs'])} "
-        f"| {_mean_sd(double, PRIMARY_METRIC)} | {_mean_sd(control, PRIMARY_METRIC)} "
-        f"| {primary['median_difference']:.1f} {interval} "
-        f"| {primary['p_value']:.2g} | {primary['rank_biserial']:.2f} "
-        f"| {_mean_sd(double, 'bullwhip_hub')} | {_mean_sd(control, 'bullwhip_hub')} |"
-    )
+def decomposition_table(chains: pd.DataFrame) -> str:
+    """Paired contrasts per policy for stockout days and annual cost."""
+    header = ["Policy", "Contrast", "n"]
+    for label in ("stockout days", "cost"):
+        header += [f"{label}: mean diff", "median diff [95 % CI]", "p", "r"]
+    lines = [_markdown_row(header), _markdown_row(["---"] * len(header))]
+    for policy in sorted(set(chains["policy"])):
+        for contrast in CHAIN_CONTRASTS:
+            stockouts = _contrast_row(chains, str(policy), contrast.name, PRIMARY_METRIC)
+            cost = _contrast_row(chains, str(policy), contrast.name, COST_METRIC)
+            if stockouts is None or cost is None:
+                continue
+            values = [policy, contrast.name, str(int(stockouts["n_pairs"]))]
+            values += _contrast_cells(stockouts, 1) + _contrast_cells(cost, 0)
+            lines.append(_markdown_row(values))
+    return "\n".join(lines) + "\n"
+
+
+def _contrast_row(
+    chains: pd.DataFrame, policy: str, contrast: str, metric: str
+) -> pd.Series | None:
+    matches = chains[
+        (chains["policy"] == policy)
+        & (chains["contrast"] == contrast)
+        & (chains["metric"] == metric)
+    ]
+    return matches.iloc[0] if len(matches) == 1 else None
+
+
+def _contrast_cells(row: pd.Series, digits: int) -> list[str]:
+    mean_difference = row["mean_first"] - row["mean_second"]
+    interval = f"[{row['ci_low']:,.{digits}f}, {row['ci_high']:,.{digits}f}]"
+    return [
+        f"{mean_difference:,.{digits}f}",
+        f"{row['median_difference']:,.{digits}f} {interval}",
+        f"{row['p_value']:.2g}",
+        f"{row['rank_biserial']:.2f}",
+    ]
+
+
+def _markdown_row(values: list[str]) -> str:
+    return "| " + " | ".join(values) + " |"
 
 
 def _cell(cells: pd.DataFrame, policy: str, chain: ChainKind) -> pd.Series:
@@ -141,8 +218,8 @@ def _cell(cells: pd.DataFrame, policy: str, chain: ChainKind) -> pd.Series:
     return row
 
 
-def _mean_sd(row: pd.Series, metric: str) -> str:
-    return f"{row[f'{metric}_mean']:.1f} ± {row[f'{metric}_std']:.1f}"
+def _mean_sd(row: pd.Series, metric: str, digits: int = 1) -> str:
+    return f"{row[f'{metric}_mean']:,.{digits}f} ± {row[f'{metric}_std']:,.{digits}f}"
 
 
 def analyse(run_dir: Path, rng: np.random.Generator) -> dict[str, pd.DataFrame]:
@@ -155,7 +232,7 @@ def analyse(run_dir: Path, rng: np.random.Generator) -> dict[str, pd.DataFrame]:
     }
     for name, table in tables.items():
         table.to_csv(run_dir / f"{name}.csv", index=False)
-    if not tables["chain_comparison"].empty:
+    if not _headline_focus(tables["chain_comparison"]).empty:
         headline = headline_table(tables["summary"], tables["chain_comparison"])
         (run_dir / "headline.md").write_text(headline, encoding="utf-8")
     return tables
