@@ -4,3 +4,20 @@ output_dir: runs
 chain:
   hub_island: Gran Canaria
   destination_island: Fuerteventura
+simulation:
+  horizon_days: 28
+  warmup_days: 7
+experiment:
+  chains: [double_insular, control]
+  demands: [seasonal, flat]
+  reliability_scales: [1.0]
+  policies:
+    [base_stock, s_S, sterman, ma_order_up_to, shared_pos_order_up_to, random, llm_local, llm_shared_pos]
+  evaluation_seeds: 3
+  llm_evaluation_seeds: 1
+  tuning:
+    seeds: 3
+    rounds: 1
+    candidates_per_coordinate: 3
+llm:
+  backend: stub
