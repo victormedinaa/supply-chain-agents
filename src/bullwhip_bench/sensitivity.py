@@ -74,7 +74,7 @@ def chain_contrasts(frames: Sequence[pd.DataFrame]) -> pd.DataFrame:
 
 
 def policy_contrasts(frames: Sequence[pd.DataFrame]) -> pd.DataFrame:
-    """Each policy minus tuned base-stock, per chain, with direction and significance."""
+    """Each policy minus tuned periodic base-stock, per chain, with direction and significance."""
     table = pd.concat(frames, ignore_index=True)
     table = table[table["metric"].isin(SWEEP_METRICS)]
     return _flagged(table[["fixed_order_cost", "chain", "policy", *COMPARISON_COLUMNS]])
@@ -143,16 +143,16 @@ def sweep_tables(run_dirs: Sequence[Path]) -> dict[str, pd.DataFrame]:
 
 
 def sweep_report(tables: dict[str, pd.DataFrame]) -> str:
-    """Markdown summary: decomposition per cost, base-stock comparisons and cost ranks."""
+    """Markdown summary: decomposition per cost, baseline comparisons and cost ranks."""
     chains = tables["chain_contrasts"]
     ranking = tables["policy_ranking"]
     policies = tables["policy_contrasts"]
     sections = [
         "## Chain contrasts\n\n" + _markdown(_compact(chains, ["policy", "contrast", "metric"])),
-        "## Policy minus tuned base-stock\n\n"
+        "## Policy minus tuned periodic base-stock\n\n"
         + _markdown(_compact(policies, ["chain", "policy", "metric"])),
         "## Cost ranking (1 = cheapest)\n\n" + _markdown(_ranks(ranking)),
-        "## Fixed order fees as a share of tuned base-stock's cost\n\n"
+        "## Fixed order fees as a share of tuned periodic base-stock's cost\n\n"
         + _markdown(_fee_shares(ranking)),
     ]
     return "\n".join(sections)

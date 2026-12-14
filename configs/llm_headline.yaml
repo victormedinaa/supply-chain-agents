@@ -11,7 +11,7 @@ experiment:
   chains: [double_insular, control]
   demands: [seasonal]
   reliability_scales: [1.0]
-  policies: [base_stock, llm_local, llm_shared_pos]
+  policies: [periodic_base_stock, llm_local, llm_shared_pos]
   evaluation_seeds: 10
   llm_evaluation_seeds: 10
   tuning:

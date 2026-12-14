@@ -31,8 +31,10 @@ PALETTE = (
     "#008a17",
     "#6a4ce2",
     "#ec4647",
+    "#0b8f9c",
 )
 POLICY_ORDER = (
+    "periodic_base_stock",
     "base_stock",
     "s_S",
     "sterman",
@@ -56,7 +58,7 @@ ROLE_COLOURS = {
     Role.DISTRIBUTOR.value: PALETTE[1],
     Role.HUB.value: PALETTE[2],
 }
-TRAJECTORY_POLICIES = ("base_stock", "sterman", "shared_pos_order_up_to", "llm_local")
+TRAJECTORY_POLICIES = ("periodic_base_stock", "sterman", "shared_pos_order_up_to", "llm_local")
 FLOOR_POLICY = "random"
 SMOOTHING_DAYS = 7
 NORMAL_95 = 1.96

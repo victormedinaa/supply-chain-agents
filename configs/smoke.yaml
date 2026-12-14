@@ -12,7 +12,8 @@ experiment:
   demands: [seasonal, flat]
   reliability_scales: [1.0]
   policies:
-    [base_stock, s_S, sterman, ma_order_up_to, shared_pos_order_up_to, random, llm_local, llm_shared_pos]
+    [periodic_base_stock, base_stock, s_S, sterman, ma_order_up_to, shared_pos_order_up_to, random,
+     llm_local, llm_shared_pos]
   evaluation_seeds: 3
   llm_evaluation_seeds: 1
   tuning:
