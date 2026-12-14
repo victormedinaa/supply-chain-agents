@@ -222,7 +222,7 @@ class LLMConfig(Frozen):
     """
 
     backend: Literal["stub", "openai_compatible"] = "stub"
-    model: str = "hf.co/Qwen/Qwen2.5-3B-Instruct-GGUF:Q4_K_M"
+    model: str = "hf.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF:Q4_K_M"
     base_url: str = "http://localhost:11434/v1"
     runtime_version: str = "ollama-0.40.22"
     temperature: float = Field(default=0.0, ge=0.0, le=2.0)
