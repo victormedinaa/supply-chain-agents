@@ -78,22 +78,36 @@ Consequence: raising the reliability scale only adds cancellations and delays, a
 
 Context: the brief asks for one agent per echelon and a replayable run.
 Options: one call per day for all stages, or one call per stage.
-Choice: one call per stage and day, each with its own prompt, validated against `{"order": int}` with pydantic. A malformed or out-of-bounds reply takes tuned base-stock's order for that stage and is counted. The replay key is the SHA-256 of template version, both prompts, model id, temperature, seed, token limit, schema and runtime version; a test fails if the template text changes without a version bump.
+Choice: one call per stage and day, each with its own prompt, validated against `{"order": int}` with pydantic. A malformed or out-of-bounds reply takes tuned periodic base-stock's order for that stage and is counted. The replay key is the SHA-256 of template version, both prompts, model id, temperature, seed, token limit, schema and runtime version; a test fails if the template text changes without a version bump.
 Consequence: a 420-day episode costs 1,260 calls in a three-stage chain and 840 in the single-insular control.
 
 ## Minimal LLM grid
 
 Context: at about 43 s per call on this CPU, the brief's full LLM grid is out of reach.
 Options: all three chains; the two chains of the primary comparison; the double-insular chain only.
-Choice: `configs/llm_headline.yaml`: seasonal demand, base reliability, the double-insular chain and the single-insular control, `llm_local` and `llm_shared_pos`, 10 seeds each, with tuned base-stock on the same 10 seeds as the paired baseline and fallback. The land control is left out; it would add 25,200 calls.
+Choice: `configs/llm_headline.yaml`: seasonal demand, base reliability, the double-insular chain and the single-insular control, `llm_local` and `llm_shared_pos`, 10 seeds each, with tuned periodic base-stock on the same 10 seeds as the paired baseline and fallback. The land control is left out; it would add 25,200 calls.
 Consequence: 420 days x (3 + 2) stages x 10 seeds x 2 regimes = 42,000 calls, about 21 days at the measured 43.4 s per call. The LLM rows can fill the total contrast but not its decomposition.
+
+## Base-stock reviewed on sailing-aligned days
+
+Context: the brief asks for base-stock aware of the review period set by the sailing calendar. The first version ordered every day. At the hub that meant 364 orders a year against 104 mainland sailings; the 260 orders between sailings only waited on the dock and paid 2,600 a year in fees at 10 per order.
+Options: keep daily review; tune a review period as a parameter; review each stage on the days whose order reaches the upstream stage on a sailing day of its inbound leg.
+Choice: the third, as `periodic_base_stock`. `PolicyContext` carries the weekday of day 0, and `sailing_aligned_order_days` gives, per weekday and stage, whether an order placed that day arrives upstream after `order_delay_days` on a sailing weekday. The policy is the baseline of every policy contrast and the LLM fallback. Daily `base_stock` stays in the grids as a variant.
+Consequence: in the headline run the periodic variant has the same stockouts and the same holding and backorder cost as daily base-stock, and costs exactly 2,600 less a year in every chain, because the goods leave on the same sailings either way. Its hub bullwhip ratio is 47.9 instead of 1.0, an effect of batching orders onto two days a week. (s, S) loses its cost advantage at a fee of 10.
+
+## Cost contrasts without order fees
+
+Context: under base-stock the distributor orders every day on both its sea and land legs, so the extra-stage cost contrast included 364 times the fee, 3,640 of a mean 7,469 at 10.
+Options: report total cost only; report fees separately; add a fee-free contrast.
+Choice: the analysis derives `inventory_cost = total_cost - order_fees` per episode and tests it like every other chain metric; the decomposition table shows stockout days, cost without fees and total cost.
+Consequence: the README leads with the fee-free split: 3,829 extra stage and 1,591 sea leg in means, 71 % and 29 %.
 
 ## Fixed order cost of 10 per order
 
-Context: the fixed cost is what separates (s, S) from base-stock. Tuned base-stock orders every day, so its order fees grow in step with the fee.
+Context: the fixed cost is what separates (s, S) from base-stock. Periodic base-stock orders on every review day (twice a week at the hub, daily elsewhere), so its order fees grow in step with the fee.
 Options: 0 (then (s, S) is redundant), 25, 50, or a value that matters without dominating.
-Choice: 10 per order at every stage, with holding 1.0, 0.8 and 0.6 and backorder 9, 3 and 3 per unit-day at retailer, distributor and hub. All assumed. At 50, order fees are 70 % of tuned base-stock's cost in the double-insular chain (54 % at 25, 32 % at 10; 67 %, 50 % and 29 % in the control), so base-stock becomes a straw man: (s, S) beats it by a median 26,337 a year at 50 against 1,533 at 10 ([`results/order_cost_sensitivity/order_cost_sensitivity.md`](../results/order_cost_sensitivity/order_cost_sensitivity.md), `policy_ranking.csv`, `policy_contrasts.csv`).
-Consequence: with policies retuned at 10, 25 and 50, the cost ranking of the six classical policies is identical in all three chains, and every base-stock chain contrast keeps its direction and significance; only its extra-stage cost grows with the fee. Stockout-day contrasts of (s, S) and shared-POS order-up-to change sign or significance at 50, so I report them as fee-dependent.
+Choice: 10 per order at every stage, with holding 1.0, 0.8 and 0.6 and backorder 9, 3 and 3 per unit-day at retailer, distributor and hub. All assumed. Order fees are 26 %, 47 % and 64 % of tuned periodic base-stock's cost in the double-insular chain at 10, 25 and 50 (20 %, 39 % and 56 % in the control). At 50, (s, S) beats periodic base-stock by a median 13,337 a year; at 10 it costs 1,067 more ([`results/order_cost_sensitivity/order_cost_sensitivity.md`](../results/order_cost_sensitivity/order_cost_sensitivity.md), `policy_ranking.csv`, `policy_contrasts.csv`).
+Consequence: base-stock's stockout and fee-free contrasts are identical at every fee by construction, because it pays one fee per review day whatever its level, so the fee cannot change the tuned levels. The cost ranking is not fee-free: periodic base-stock is cheapest at 10, (s, S) at 50. Every (s, S) and shared-POS stockout contrast that changes sign or significance across fees is listed in the README. The decomposition table also reports cost without order fees, so the headline split does not rest on the assumed fee.
 
 ## Tuning budget and starting points
 
