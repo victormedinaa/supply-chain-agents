@@ -8,7 +8,9 @@ from pathlib import Path
 
 import httpx
 
-from bullwhip_bench.config import ConfigError, load_config
+from bullwhip_bench.composition import build_chat
+from bullwhip_bench.config import ConfigError, RunConfig, load_config
+from bullwhip_bench.experiment import LLM_POLICIES, run_experiment, write_tables
 from bullwhip_bench.istac import (
     ATTRIBUTION,
     ISLAND_CODES,
@@ -16,6 +18,9 @@ from bullwhip_bench.istac import (
     fetch_monthly_tourists,
     write_monthly_series,
 )
+from bullwhip_bench.llm.chat import ChatError
+from bullwhip_bench.llm.replay import CacheMissError
+from bullwhip_bench.policies.registry import REGISTRY, UnknownPolicyError, resolve_policy
 from bullwhip_bench.run_record import collect_metadata, write_run_record
 
 logger = logging.getLogger(__name__)
@@ -36,36 +41,21 @@ def build_parser() -> argparse.ArgumentParser:
         description="Bullwhip effect in a doubly insular Canary Islands supply chain.",
     )
     subcommands = parser.add_subparsers(dest="command", required=True)
-    _add_smoke(subcommands)
-    _add_fetch_tourism(subcommands)
-    return parser
-
-
-def _add_smoke(subcommands: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
-    smoke = subcommands.add_parser(
-        "smoke",
-        help="validate a config and write its run record",
+    run = subcommands.add_parser(
+        "run",
+        help="tune and evaluate the configured grid of policies",
         description=(
-            "Validate a YAML run config, then write the resolved config (config.yaml) "
-            "and provenance (run.json: git SHA, seed, package versions) to "
-            "OUTPUT_DIR/NAME."
+            "Run the experiment grid of a YAML config and write config.yaml, run.json "
+            "(git SHA, seed, package versions), episodes.csv, tuning.csv and "
+            "trajectories.csv to OUTPUT_DIR/NAME."
         ),
     )
-    smoke.add_argument(
-        "--config",
-        type=Path,
-        required=True,
-        help="path to a YAML run config, for example configs/smoke.yaml",
+    _add_run_options(run)
+    subcommands.add_parser(
+        "list-policies",
+        help="list registered policies",
+        description="List registered policy names; any module:Class import path also works.",
     )
-    smoke.add_argument(
-        "--output-dir",
-        type=Path,
-        default=None,
-        help="override the output_dir field of the config",
-    )
-
-
-def _add_fetch_tourism(subcommands: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
     fetch = subcommands.add_parser(
         "fetch-tourism",
         help="download monthly tourist arrivals of one island from ISTAC",
@@ -74,6 +64,28 @@ def _add_fetch_tourism(subcommands: "argparse._SubParsersAction[argparse.Argumen
             f"island and write it as a month,tourists CSV. {ATTRIBUTION}."
         ),
     )
+    _add_fetch_options(fetch)
+    return parser
+
+
+def _add_run_options(run: argparse.ArgumentParser) -> None:
+    run.add_argument(
+        "--config", type=Path, required=True, help="YAML run config, e.g. configs/smoke.yaml"
+    )
+    run.add_argument(
+        "--output-dir", type=Path, default=None, help="override the output_dir field of the config"
+    )
+    run.add_argument(
+        "--policies",
+        default=None,
+        help=(
+            "comma-separated policies replacing the config's list: registered names "
+            "or module:Class import paths"
+        ),
+    )
+
+
+def _add_fetch_options(fetch: argparse.ArgumentParser) -> None:
     fetch.add_argument(
         "--island",
         choices=sorted(ISLAND_CODES),
@@ -90,13 +102,50 @@ def _add_fetch_tourism(subcommands: "argparse._SubParsersAction[argparse.Argumen
     )
 
 
-def run_smoke(config_path: Path, output_dir: Path | None) -> Path:
-    """Load the config, apply the output override and write the run record."""
-    config = load_config(config_path)
-    if output_dir is not None:
-        config = config.model_copy(update={"output_dir": output_dir})
-    run_metadata = collect_metadata(config, now=datetime.now(UTC), repo_dir=PACKAGE_DIR)
-    return write_run_record(config, run_metadata)
+def resolved_config(args: argparse.Namespace) -> RunConfig:
+    """Load the config and apply the command-line overrides.
+
+    Raises
+    ------
+    ConfigError
+        If the config is invalid or names an unknown policy.
+    """
+    config = load_config(args.config)
+    updates: dict[str, object] = {}
+    if args.output_dir is not None:
+        updates["output_dir"] = args.output_dir
+    if args.policies is not None:
+        policies = tuple(name.strip() for name in args.policies.split(",") if name.strip())
+        updates["experiment"] = config.experiment.model_copy(update={"policies": policies})
+    config = config.model_copy(update=updates)
+    for name in config.experiment.policies:
+        if name not in LLM_POLICIES:
+            try:
+                resolve_policy(name)
+            except UnknownPolicyError as error:
+                raise ConfigError(str(error)) from error
+    return config
+
+
+def run_grid(config: RunConfig) -> Path:
+    """Run the experiment and write its tables and run record."""
+    metadata = collect_metadata(config, now=datetime.now(UTC), repo_dir=PACKAGE_DIR)
+    tables = run_experiment(config, build_chat(config.llm))
+    run_dir = write_run_record(config, metadata)
+    write_tables(tables, run_dir)
+    return run_dir
+
+
+def list_policies() -> None:
+    """Print one line per registered policy."""
+    width = max(len(name) for name in [*REGISTRY, *LLM_POLICIES])
+    for name, spec in sorted(REGISTRY.items()):
+        tuned = "tuned" if spec.tunable else "fixed"
+        print(f"{name:<{width}}  {tuned}  {spec.summary}")
+    for name, regime in LLM_POLICIES.items():
+        print(
+            f"{name:<{width}}  llm    one chat-model agent per stage, {regime.value} information"
+        )
 
 
 def run_fetch_tourism(args: argparse.Namespace, make_client: ClientFactory) -> Path:
@@ -111,6 +160,17 @@ def _default_client() -> httpx.Client:
     return httpx.Client(timeout=HTTP_TIMEOUT_SECONDS)
 
 
+def _dispatch(args: argparse.Namespace, make_client: ClientFactory) -> None:
+    if args.command == "list-policies":
+        list_policies()
+    elif args.command == "fetch-tourism":
+        written = run_fetch_tourism(args, make_client)
+        logger.info("wrote %s (%s)", written, ATTRIBUTION)
+    else:
+        run_dir = run_grid(resolved_config(args))
+        logger.info("results written to %s", run_dir)
+
+
 def main(argv: Sequence[str] | None = None, make_client: ClientFactory = _default_client) -> int:
     """Parse arguments, dispatch the subcommand and return the process exit code.
 
@@ -120,16 +180,11 @@ def main(argv: Sequence[str] | None = None, make_client: ClientFactory = _defaul
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
     args = build_parser().parse_args(argv)
     try:
-        if args.command == "fetch-tourism":
-            written = run_fetch_tourism(args, make_client)
-            logger.info("wrote %s (%s)", written, ATTRIBUTION)
-        else:
-            written = run_smoke(args.config, args.output_dir)
-            logger.info("run record written to %s", written)
+        _dispatch(args, make_client)
     except ConfigError as error:
         logger.error("%s", error)
         return EXIT_USAGE
-    except IstacError as error:
+    except (IstacError, ChatError, CacheMissError) as error:
         logger.error("%s", error)
         return EXIT_FAILURE
     return EXIT_OK

@@ -171,6 +171,19 @@ class TuningConfig(Frozen):
     candidates_per_coordinate: int = Field(default=9, ge=3)
 
 
+class ExperimentConfig(Frozen):
+    """Grid of chains x demand processes x reliability scales x policies."""
+
+    chains: tuple[ChainKind, ...] = (ChainKind.DOUBLE_INSULAR, ChainKind.CONTROL)
+    demands: tuple[DemandKind, ...] = (DemandKind.SEASONAL, DemandKind.FLAT)
+    reliability_scales: tuple[float, ...] = (1.0,)
+    policies: tuple[str, ...] = ("base_stock",)
+    evaluation_seeds: int = Field(default=20, ge=1)
+    llm_evaluation_seeds: int = Field(default=5, ge=1)
+    tuning: TuningConfig = TuningConfig()
+    max_order_units: int = Field(default=400, ge=1)
+
+
 class LLMConfig(Frozen):
     """Chat model behind the LLM policies.
 
@@ -231,6 +244,7 @@ class RunConfig(Frozen):
     costs: CostsConfig = CostsConfig()
     demand: DemandConfig = DemandConfig()
     simulation: SimulationConfig = SimulationConfig()
+    experiment: ExperimentConfig = ExperimentConfig()
     llm: LLMConfig = LLMConfig()
 
     @property

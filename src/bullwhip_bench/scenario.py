@@ -47,6 +47,15 @@ class Scenario:
         """Number of simulated days T."""
         return int(self.demand.shape[1])
 
+    def first(self, count: int) -> "Scenario":
+        """The first ``count`` episodes."""
+        return Scenario(
+            demand=self.demand[:count],
+            scheduled=self.scheduled,
+            cancelled=self.cancelled[:count],
+            delay_days=self.delay_days[:count],
+        )
+
     def repeat(self, times: int) -> "Scenario":
         """Tile the episodes ``times`` times along the episode axis.
 

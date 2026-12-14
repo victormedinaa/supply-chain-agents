@@ -39,6 +39,10 @@ class Bench:
         """The same bench with its episodes tiled ``times`` times."""
         return Bench(self.context, self.scenario.repeat(times), self.start, self.warmup_days)
 
+    def first(self, count: int) -> "Bench":
+        """The same bench restricted to its first ``count`` episodes."""
+        return Bench(self.context, self.scenario.first(count), self.start, self.warmup_days)
+
     def simulate(self, policy: Policy) -> tuple[Trajectory, BatchMetrics]:
         """Roll ``policy`` out on every episode and compute its metrics."""
         env = SerialChainEnv(self.context.chain, self.scenario, self.start)

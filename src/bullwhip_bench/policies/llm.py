@@ -7,7 +7,7 @@ and counted. Episodes in a batch are decided one by one.
 """
 
 from collections import deque
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 import numpy as np
 from pydantic import BaseModel, ConfigDict, ValidationError
@@ -24,7 +24,7 @@ from bullwhip_bench.llm.prompt import (
     render_system,
     render_user,
 )
-from bullwhip_bench.policies.classical import InformationRegime
+from bullwhip_bench.policies.classical import FloatArray, InformationRegime
 from bullwhip_bench.policies.protocol import DAYS_PER_WEEK, IntArray, Policy, PolicyContext
 from bullwhip_bench.simulation import Observation
 
@@ -69,13 +69,13 @@ class AgentSetup:
 
 @dataclass
 class LLMUsage:
-    """Counters per episode, shape (E,), accumulated over a batch."""
+    """Counters per episode, shape (E,), accumulated over a batch; latency is a sum."""
 
     decisions: IntArray
     fallbacks: IntArray
     prompt_tokens: IntArray
     completion_tokens: IntArray
-    latency_seconds: list[float] = field(default_factory=list)
+    latency_seconds: FloatArray
 
     @classmethod
     def zeros(cls, n_episodes: int) -> "LLMUsage":
@@ -85,6 +85,7 @@ class LLMUsage:
             fallbacks=np.zeros(n_episodes, dtype=np.int64),
             prompt_tokens=np.zeros(n_episodes, dtype=np.int64),
             completion_tokens=np.zeros(n_episodes, dtype=np.int64),
+            latency_seconds=np.zeros(n_episodes, dtype=np.float64),
         )
 
 
@@ -157,7 +158,7 @@ class LLMPolicy:
         )
         self.usage.prompt_tokens[episode] += reply.prompt_tokens
         self.usage.completion_tokens[episode] += reply.completion_tokens
-        self.usage.latency_seconds.append(reply.latency_seconds)
+        self.usage.latency_seconds[episode] += reply.latency_seconds
         return parse_order(reply.text, self.context.max_order)
 
     def _state(self, observation: Observation, episode: int, stage: int) -> StageState:
