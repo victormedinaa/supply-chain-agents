@@ -16,8 +16,12 @@ from bullwhip_bench.policies.llm import AgentSetup, Geography, LLMPolicy, parse_
 FIXED_NOW = datetime(2026, 12, 14, tzinfo=UTC)
 
 
-def llm_bench_and_policy(chat: ChatModel, regime: InformationRegime = InformationRegime.LOCAL):
-    chain = build_chain(ChainKind.DOUBLE_INSULAR, RoutesConfig(), CostsConfig(), 1.0)
+def llm_bench_and_policy(
+    chat: ChatModel,
+    regime: InformationRegime = InformationRegime.LOCAL,
+    kind: ChainKind = ChainKind.DOUBLE_INSULAR,
+):
+    chain = build_chain(kind, RoutesConfig(), CostsConfig(), 1.0)
     bench = flat_bench(chain, n_episodes=1, n_days=40, mean=5.0, seed=4)
     levels = np.tile(np.array([20.0, 25.0, 40.0]), (1, 1))
     setup = AgentSetup(LLMConfig(), regime, Geography("Gran Canaria", "Fuerteventura"), 0)
@@ -61,6 +65,18 @@ def test_shared_regime_shows_retail_demand_in_prompts() -> None:
     bench.simulate(policy)
 
     assert all("Retail customer demand" in user for user in users)
+
+
+@pytest.mark.parametrize(
+    ("kind", "retail_island"),
+    [(ChainKind.DOUBLE_INSULAR, "Fuerteventura"), (ChainKind.LAND_CONTROL, "Gran Canaria")],
+)
+def test_prompts_place_the_retailer_on_the_right_island(
+    kind: ChainKind, retail_island: str
+) -> None:
+    _, policy = llm_bench_and_policy(StubChat(), kind=kind)
+
+    assert {brief.retail_island for brief in policy.briefs} == {retail_island}
 
 
 @pytest.mark.parametrize(
