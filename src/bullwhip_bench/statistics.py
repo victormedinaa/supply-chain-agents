@@ -62,7 +62,7 @@ def median_ci(
 ) -> tuple[float, float, Literal["BCa", "percentile"]]:
     """95 % bootstrap CI of the median difference, BCa with percentile fallback."""
     for method in ("BCa", "percentile"):
-        with warnings.catch_warnings():
+        with warnings.catch_warnings(), np.errstate(divide="ignore", invalid="ignore"):
             warnings.simplefilter("ignore", stats.DegenerateDataWarning)
             interval = stats.bootstrap(
                 (differences,),
