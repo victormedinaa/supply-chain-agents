@@ -194,6 +194,7 @@ class CellRunner:
         self, name: str, metrics: BatchMetrics, usage: LLMUsage | None
     ) -> list[dict[str, object]]:
         roles = self.context.chain.roles
+        order_fees = metrics.orders_placed @ self.context.chain.fixed_order
         rows = []
         for episode in range(len(metrics.total_cost)):
             row: dict[str, object] = {
@@ -201,6 +202,7 @@ class CellRunner:
                 "policy": name,
                 "seed_index": episode,
                 "total_cost": float(metrics.total_cost[episode]),
+                "order_fees": float(order_fees[episode]),
                 "fill_rate": float(metrics.fill_rate[episode]),
                 "retailer_stockout_days": int(metrics.stockout_days[episode, 0]),
             }

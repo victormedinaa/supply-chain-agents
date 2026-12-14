@@ -179,6 +179,7 @@ def test_metrics_match_hand_computed_values() -> None:
     assert env.trajectory.backlog[0, 0].tolist() == [0, 1, 0, 0]
     assert metrics.total_cost[0] == pytest.approx(3 + 10 + 2 + 1)
     assert metrics.stockout_days[0, 0] == 1
+    assert metrics.orders_placed[0, 0] == 1
     assert metrics.fill_rate[0] == pytest.approx((2 + 3 + 3 + 1) / 10)
     expected_bullwhip = np.var([6, 0, 0, 0], ddof=1) / np.var([2, 4, 3, 1], ddof=1)
     assert metrics.bullwhip[0, 0] == pytest.approx(expected_bullwhip)

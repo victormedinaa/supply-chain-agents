@@ -32,6 +32,7 @@ CHAIN_METRICS = (
 POLICY_METRICS = ("total_cost", "retailer_stockout_days")
 SUMMARY_METRICS = (
     "total_cost",
+    "order_fees",
     "fill_rate",
     "retailer_stockout_days",
     "bullwhip_retailer",

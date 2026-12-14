@@ -26,12 +26,15 @@ class BatchMetrics:
         Days on which the stage ends with a positive backlog.
     fill_rate
         Share of customer demand served from stock on the day it occurs.
+    orders_placed
+        Days on which the stage placed a positive order, each charged its fixed order cost.
     """
 
     total_cost: FloatArray
     bullwhip: FloatArray
     stockout_days: IntArray
     fill_rate: FloatArray
+    orders_placed: IntArray
 
 
 def compute_metrics(trajectory: Trajectory, warmup_days: int) -> BatchMetrics:
@@ -52,9 +55,11 @@ def compute_metrics(trajectory: Trajectory, warmup_days: int) -> BatchMetrics:
         bullwhip = order_variance / demand_variance[:, None]
         fill_rate = trajectory.served_from_stock[:, window].sum(axis=1) / demand.sum(axis=1)
     stockouts = trajectory.backlog[:, :, window] > 0
+    placed = trajectory.orders[:, :, window] > 0
     return BatchMetrics(
         total_cost=trajectory.cost[:, :, window].sum(axis=(1, 2)),
         bullwhip=np.asarray(bullwhip, dtype=np.float64),
         stockout_days=np.asarray(stockouts.sum(axis=2), dtype=np.int64),
         fill_rate=np.asarray(fill_rate, dtype=np.float64),
+        orders_placed=np.asarray(placed.sum(axis=2), dtype=np.int64),
     )
