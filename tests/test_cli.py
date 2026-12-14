@@ -22,7 +22,7 @@ def test_smoke_run_writes_tables_and_record(smoke_config_path: Path, tmp_path: P
     assert json.loads((run_dir / METADATA_FILENAME).read_text(encoding="utf-8"))["seed"] == 0
     assert (run_dir / RESOLVED_CONFIG_FILENAME).is_file()
     assert set(episodes["policy"]) >= {"base_stock", "llm_local", "llm_shared_pos"}
-    assert set(episodes["chain"]) == {"double_insular", "control"}
+    assert set(episodes["chain"]) == {"double_insular", "land_control", "control"}
     llm = episodes[episodes["policy"] == "llm_local"]
     assert (llm["decisions"] > 0).all()
     assert len(pd.read_csv(run_dir / "trajectories.csv.gz")) > 0
@@ -121,6 +121,7 @@ def test_analyse_writes_tables_and_figures(smoke_config_path: Path, tmp_path: Pa
         "stockout_days.png",
         "bullwhip_by_echelon.png",
         "reliability_sensitivity.png",
+        "chain_decomposition.png",
     }
 
 
