@@ -91,6 +91,7 @@ experiment:
   - 1.0
   - 3.0
   policies:
+  - periodic_base_stock
   - base_stock
   - s_S
   - sterman

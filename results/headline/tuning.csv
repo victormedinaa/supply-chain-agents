@@ -1,72 +1,90 @@
 chain,demand,reliability_scale,policy,parameters,tuning_mean_cost,episodes_simulated
+double_insular,seasonal,0.0,periodic_base_stock,"[51.0, 50.0, 120.0]",26138.750000000004,2160
 double_insular,seasonal,0.0,base_stock,"[51.0, 50.0, 120.0]",28738.75,2160
 double_insular,seasonal,0.0,s_S,"[42.0, 41.0, 100.0, 9.0, 25.0, 19.0]",27817.839999999997,4320
 double_insular,seasonal,0.0,ma_order_up_to,"[3.0, 3.0, 6.0]",34536.33,2160
 double_insular,seasonal,0.0,shared_pos_order_up_to,"[3.0, 2.0, 6.0]",33044.880000000005,2160
+double_insular,seasonal,1.0,periodic_base_stock,"[51.0, 59.0, 130.0]",31785.85,2160
 double_insular,seasonal,1.0,base_stock,"[51.0, 59.0, 130.0]",34385.85,2160
 double_insular,seasonal,1.0,s_S,"[40.0, 40.0, 120.0, 31.0, 16.0, 11.0]",32594.409999999996,4320
 double_insular,seasonal,1.0,ma_order_up_to,"[3.0, 3.0, 7.0]",38366.13,2160
 double_insular,seasonal,1.0,shared_pos_order_up_to,"[3.0, 3.0, 6.0]",37335.71999999999,2160
+double_insular,seasonal,3.0,periodic_base_stock,"[52.0, 73.0, 148.0]",38987.189999999995,2160
 double_insular,seasonal,3.0,base_stock,"[52.0, 73.0, 148.0]",41587.189999999995,2160
 double_insular,seasonal,3.0,s_S,"[43.0, 51.0, 140.0, 25.0, 25.0, 7.0]",40023.44000000001,4320
 double_insular,seasonal,3.0,ma_order_up_to,"[3.0, 3.0, 8.0]",45136.01,2160
 double_insular,seasonal,3.0,shared_pos_order_up_to,"[3.0, 3.0, 8.0]",44108.84999999999,2160
+double_insular,flat,0.0,periodic_base_stock,"[50.0, 48.0, 118.0]",24414.52,2160
 double_insular,flat,0.0,base_stock,"[50.0, 48.0, 118.0]",27014.52,2160
 double_insular,flat,0.0,s_S,"[41.0, 38.0, 100.0, 9.0, 26.0, 19.0]",26219.069999999996,4320
 double_insular,flat,0.0,ma_order_up_to,"[3.0, 3.0, 6.0]",34166.689999999995,2160
 double_insular,flat,0.0,shared_pos_order_up_to,"[3.0, 2.0, 6.0]",32167.32,2160
+double_insular,flat,1.0,periodic_base_stock,"[51.0, 59.0, 125.0]",30368.4,2160
 double_insular,flat,1.0,base_stock,"[51.0, 59.0, 125.0]",32968.399999999994,2160
 double_insular,flat,1.0,s_S,"[42.0, 40.0, 100.0, 25.0, 20.0, 25.0]",31736.260000000002,4320
 double_insular,flat,1.0,ma_order_up_to,"[3.0, 3.0, 7.0]",37768.79,2160
 double_insular,flat,1.0,shared_pos_order_up_to,"[3.0, 3.0, 6.0]",36443.88,2160
+double_insular,flat,3.0,periodic_base_stock,"[50.0, 72.0, 145.0]",37282.34,2160
 double_insular,flat,3.0,base_stock,"[50.0, 72.0, 145.0]",39882.34,2160
 double_insular,flat,3.0,s_S,"[42.0, 51.0, 120.0, 25.0, 25.0, 31.0]",38373.87,4320
 double_insular,flat,3.0,ma_order_up_to,"[3.0, 3.0, 8.0]",44818.939999999995,2160
 double_insular,flat,3.0,shared_pos_order_up_to,"[3.0, 3.0, 8.0]",43760.60999999999,2160
+land_control,seasonal,0.0,periodic_base_stock,"[51.0, 50.0, 120.0]",26138.750000000004,2160
 land_control,seasonal,0.0,base_stock,"[51.0, 50.0, 120.0]",28738.75,2160
 land_control,seasonal,0.0,s_S,"[42.0, 41.0, 100.0, 9.0, 25.0, 19.0]",27817.839999999997,4320
 land_control,seasonal,0.0,ma_order_up_to,"[3.0, 3.0, 6.0]",34536.33,2160
 land_control,seasonal,0.0,shared_pos_order_up_to,"[3.0, 2.0, 6.0]",33044.880000000005,2160
+land_control,seasonal,1.0,periodic_base_stock,"[51.0, 51.0, 132.0]",29879.080000000005,2160
 land_control,seasonal,1.0,base_stock,"[51.0, 51.0, 132.0]",32479.080000000005,2160
 land_control,seasonal,1.0,s_S,"[40.0, 35.0, 102.0, 31.0, 15.0, 31.0]",30291.659999999996,4320
 land_control,seasonal,1.0,ma_order_up_to,"[3.0, 3.0, 7.0]",37832.76,2160
 land_control,seasonal,1.0,shared_pos_order_up_to,"[3.0, 2.0, 7.0]",37092.530000000006,2160
+land_control,seasonal,3.0,periodic_base_stock,"[52.0, 54.0, 155.0]",36251.26,2160
 land_control,seasonal,3.0,base_stock,"[52.0, 54.0, 155.0]",38851.26,2160
 land_control,seasonal,3.0,s_S,"[40.0, 40.0, 140.0, 31.0, 12.0, 15.0]",36323.11,4320
 land_control,seasonal,3.0,ma_order_up_to,"[3.0, 3.0, 8.0]",42103.30999999999,2160
 land_control,seasonal,3.0,shared_pos_order_up_to,"[3.0, 3.0, 7.0]",41326.81,2160
+land_control,flat,0.0,periodic_base_stock,"[50.0, 48.0, 118.0]",24414.52,2160
 land_control,flat,0.0,base_stock,"[50.0, 48.0, 118.0]",27014.52,2160
 land_control,flat,0.0,s_S,"[41.0, 38.0, 100.0, 9.0, 26.0, 19.0]",26219.069999999996,4320
 land_control,flat,0.0,ma_order_up_to,"[3.0, 3.0, 6.0]",34166.689999999995,2160
 land_control,flat,0.0,shared_pos_order_up_to,"[3.0, 2.0, 6.0]",32167.32,2160
+land_control,flat,1.0,periodic_base_stock,"[50.0, 50.0, 130.0]",28410.85,2160
 land_control,flat,1.0,base_stock,"[50.0, 50.0, 130.0]",31010.85,2160
 land_control,flat,1.0,s_S,"[41.0, 40.0, 102.0, 28.0, 8.0, 28.0]",29301.97,4320
 land_control,flat,1.0,ma_order_up_to,"[3.0, 3.0, 6.0]",37184.91,2160
 land_control,flat,1.0,shared_pos_order_up_to,"[3.0, 2.0, 7.0]",36196.07,2160
+land_control,flat,3.0,periodic_base_stock,"[51.0, 54.0, 150.0]",34474.060000000005,2160
 land_control,flat,3.0,base_stock,"[51.0, 54.0, 150.0]",37074.060000000005,2160
 land_control,flat,3.0,s_S,"[39.0, 38.0, 120.0, 33.0, 15.0, 31.0]",35294.65000000001,4320
 land_control,flat,3.0,ma_order_up_to,"[3.0, 3.0, 8.0]",41684.340000000004,2160
 land_control,flat,3.0,shared_pos_order_up_to,"[3.0, 3.0, 7.0]",40556.4,2160
+control,seasonal,0.0,periodic_base_stock,"[51.0, 122.0]",19251.52,1440
 control,seasonal,0.0,base_stock,"[51.0, 122.0]",21851.52,1440
 control,seasonal,0.0,s_S,"[43.0, 100.0, 23.0, 19.0]",21541.590000000004,2880
 control,seasonal,0.0,ma_order_up_to,"[3.0, 6.0]",24255.79,1440
 control,seasonal,0.0,shared_pos_order_up_to,"[3.0, 6.0]",23862.909999999996,1440
+control,seasonal,1.0,periodic_base_stock,"[51.0, 132.0]",22460.37,1440
 control,seasonal,1.0,base_stock,"[51.0, 132.0]",25060.370000000003,1440
 control,seasonal,1.0,s_S,"[40.0, 118.0, 11.0, 23.0]",23814.75,2880
 control,seasonal,1.0,ma_order_up_to,"[3.0, 6.0]",27894.719999999994,1440
 control,seasonal,1.0,shared_pos_order_up_to,"[3.0, 6.0]",27357.010000000002,1440
+control,seasonal,3.0,periodic_base_stock,"[51.0, 155.0]",27862.75,1440
 control,seasonal,3.0,base_stock,"[51.0, 155.0]",30462.75,1440
 control,seasonal,3.0,s_S,"[42.0, 140.0, 9.0, 29.0]",28773.160000000003,2880
 control,seasonal,3.0,ma_order_up_to,"[3.0, 8.0]",32276.910000000003,1440
 control,seasonal,3.0,shared_pos_order_up_to,"[3.0, 8.0]",32048.53,1440
+control,flat,0.0,periodic_base_stock,"[50.0, 118.0]",17950.81,1440
 control,flat,0.0,base_stock,"[50.0, 118.0]",20550.810000000005,1440
 control,flat,0.0,s_S,"[40.0, 105.0, 9.0, 29.0]",19822.9,2880
 control,flat,0.0,ma_order_up_to,"[3.0, 6.0]",23854.920000000002,1440
 control,flat,0.0,shared_pos_order_up_to,"[3.0, 6.0]",23528.79,1440
+control,flat,1.0,periodic_base_stock,"[50.0, 130.0]",21379.56,1440
 control,flat,1.0,base_stock,"[50.0, 130.0]",23979.56,1440
 control,flat,1.0,s_S,"[41.0, 118.0, 10.0, 23.0]",22877.120000000003,2880
 control,flat,1.0,ma_order_up_to,"[3.0, 6.0]",27174.2,1440
 control,flat,1.0,shared_pos_order_up_to,"[3.0, 6.0]",26704.100000000006,1440
+control,flat,3.0,periodic_base_stock,"[50.0, 152.0]",26591.420000000006,1440
 control,flat,3.0,base_stock,"[50.0, 152.0]",29191.420000000002,1440
 control,flat,3.0,s_S,"[40.0, 140.0, 10.0, 22.0]",27585.04,2880
 control,flat,3.0,ma_order_up_to,"[3.0, 8.0]",32011.340000000004,1440
