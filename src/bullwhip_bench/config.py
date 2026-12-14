@@ -156,7 +156,7 @@ class SimulationConfig(Frozen):
     costs ignore the warm-up.
     """
 
-    horizon_days: int = Field(default=364, ge=7)
+    horizon_days: int = Field(default=364, ge=2)
     warmup_days: int = Field(default=56, ge=0)
     start_day_of_year: int = Field(default=0, ge=0, lt=365)
     start_weekday: int = Field(default=0, ge=0, lt=7)

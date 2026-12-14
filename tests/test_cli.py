@@ -89,7 +89,7 @@ def test_list_policies_names_every_policy(capsys: pytest.CaptureFixture[str]) ->
 @pytest.mark.parametrize(
     ("command", "options"),
     [
-        ("run", ["--config", "--output-dir", "--policies"]),
+        ("run", ["--config", "--output-dir", "--cache-mode", "--policies"]),
         ("analyse", ["--run-dir", "--figures-dir", "--seed"]),
         ("fetch-tourism", ["--island", "--first-year", "--last-year", "--output"]),
     ],

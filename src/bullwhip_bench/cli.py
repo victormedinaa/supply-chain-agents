@@ -99,6 +99,12 @@ def _add_run_options(run: argparse.ArgumentParser) -> None:
         "--output-dir", type=Path, default=None, help="override the output_dir field of the config"
     )
     run.add_argument(
+        "--cache-mode",
+        choices=["replay", "record", "off"],
+        default=None,
+        help="override llm.cache_mode: replay offline, record on a miss, or bypass the cache",
+    )
+    run.add_argument(
         "--policies",
         default=None,
         help=(
@@ -152,6 +158,8 @@ def resolved_config(args: argparse.Namespace) -> RunConfig:
     updates: dict[str, object] = {}
     if args.output_dir is not None:
         updates["output_dir"] = args.output_dir
+    if args.cache_mode is not None:
+        updates["llm"] = config.llm.model_copy(update={"cache_mode": args.cache_mode})
     if args.policies is not None:
         policies = tuple(name.strip() for name in args.policies.split(",") if name.strip())
         updates["experiment"] = config.experiment.model_copy(update={"policies": policies})
