@@ -19,6 +19,7 @@ from bullwhip_bench.policies.classical import (
     FloatArray,
     ForecastOrderUpTo,
     InformationRegime,
+    PeriodicBaseStock,
     RandomWithinBounds,
     ReorderPointOrderUpTo,
     StermanHeuristic,
@@ -83,6 +84,12 @@ REGISTRY: dict[str, PolicySpec] = {
             "base_stock",
             "order up to a tuned inventory-position level per stage",
             BaseStock,
+            _level_start,
+        ),
+        PolicySpec(
+            "periodic_base_stock",
+            "base-stock that orders only when the order meets a sailing upstream",
+            PeriodicBaseStock,
             _level_start,
         ),
         PolicySpec(
