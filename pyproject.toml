@@ -58,6 +58,7 @@ warn_required_dynamic_aliases = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["tests"]
 addopts = "-ra --strict-markers -m 'not slow and not gpu'"
 markers = [
     "slow: long-running tests, excluded by default",
