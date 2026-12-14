@@ -35,3 +35,15 @@ def test_reorder_point_policy_beats_base_stock_under_fixed_cost() -> None:
     reorder = tune(REGISTRY["s_S"], bench, config)
 
     assert reorder.mean_cost < 0.9 * base_stock.mean_cost
+
+
+def test_periodic_base_stock_is_not_worse_than_daily_on_a_twice_weekly_leg() -> None:
+    route = RouteConfig(sailing_weekdays=(1, 5), transit_days=2)
+    chain = single_stage_chain(route, holding=0.5, backorder=5.0, fixed_order=10.0)
+    bench = flat_bench(chain, n_episodes=30, n_days=300, mean=MEAN, seed=3)
+    config = TuningConfig(rounds=4, candidates_per_coordinate=9)
+
+    daily = tune(REGISTRY["base_stock"], bench, config)
+    periodic = tune(REGISTRY["periodic_base_stock"], bench, config)
+
+    assert periodic.mean_cost < daily.mean_cost

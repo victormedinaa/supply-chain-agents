@@ -21,7 +21,7 @@ from bullwhip_bench.config import ChainKind, DemandKind, RunConfig
 from bullwhip_bench.demand import DAYS_PER_YEAR, daily_means, monthly_index, read_monthly_series
 from bullwhip_bench.llm.chat import ChatModel
 from bullwhip_bench.metrics import BatchMetrics
-from bullwhip_bench.policies.classical import BaseStock, InformationRegime
+from bullwhip_bench.policies.classical import InformationRegime
 from bullwhip_bench.policies.llm import AgentSetup, Geography, LLMPolicy, LLMUsage
 from bullwhip_bench.policies.protocol import Policy, PolicyContext
 from bullwhip_bench.policies.registry import REGISTRY, resolve_policy
@@ -116,6 +116,7 @@ class CellRunner:
             mean_demand=config.demand.base_mean_per_day,
             max_order=config.experiment.max_order_units,
             seed=config.seed,
+            start_weekday=sim.start_weekday,
         )
         start = initial_on_hand(self.context, sim.initial_cover_days)
         grid = config.experiment
@@ -173,6 +174,7 @@ class CellRunner:
         )
         bench = self.evaluation_bench.first(n_episodes)
         levels = np.tile(self._tuned(FALLBACK_POLICY).parameters, (n_episodes, 1))
+        fallback = REGISTRY[FALLBACK_POLICY].build(self.context, levels)
         setup = AgentSetup(
             settings=self.config.llm,
             regime=regime,
@@ -181,7 +183,7 @@ class CellRunner:
             ),
             start_weekday=self.config.simulation.start_weekday,
         )
-        policy = LLMPolicy(self.context, self.chat, setup, BaseStock(self.context, levels))
+        policy = LLMPolicy(self.context, self.chat, setup, fallback)
         return policy, bench
 
     def _records_trajectory(self) -> bool:

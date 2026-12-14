@@ -38,5 +38,7 @@ def fixed_scenario(
 def flat_bench(chain: ChainSpec, n_episodes: int, n_days: int, mean: float, seed: int) -> Bench:
     means = daily_means(DemandKind.FLAT, np.ones(12), mean, 0, n_days)
     scenario = draw_scenario(chain, episode_keys(seed, Purpose.TUNING, n_episodes), means, 0)
-    context = PolicyContext(chain=chain, mean_demand=mean, max_order=int(20 * mean), seed=seed)
+    context = PolicyContext(
+        chain=chain, mean_demand=mean, max_order=int(20 * mean), seed=seed, start_weekday=0
+    )
     return Bench(context, scenario, initial_on_hand(context, 5.0), warmup_days=28)

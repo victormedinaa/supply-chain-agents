@@ -10,7 +10,7 @@ from enum import StrEnum
 import numpy as np
 import numpy.typing as npt
 
-from bullwhip_bench.policies.protocol import IntArray, PolicyContext
+from bullwhip_bench.policies.protocol import DAYS_PER_WEEK, IntArray, PolicyContext
 from bullwhip_bench.simulation import Observation
 
 FloatArray = npt.NDArray[np.float64]
@@ -44,6 +44,38 @@ class BaseStock:
     def decide(self, observation: Observation) -> IntArray:
         """Order the gap between the level and the inventory position."""
         return _bounded(self.levels - observation.inventory_position, self.context)
+
+
+class PeriodicBaseStock:
+    """Base-stock that reviews a stage only on days whose order meets a sailing.
+
+    An order placed at the end of day ``t`` reaches the upstream stage at
+    ``t + order_delay_days``, is shipped from stock that day and departs only
+    if the stage's inbound leg sails that weekday. An order placed on any
+    other day waits on the dock for the next sailing and pays one more fixed
+    fee for nothing, so this policy orders up to its level only on the days
+    given by :meth:`PolicyContext.sailing_aligned_order_days`. On a daily leg
+    it is identical to :class:`BaseStock`.
+
+    Parameters
+    ----------
+    levels
+        Order-up-to levels in units, shape (E, n).
+    """
+
+    def __init__(self, context: PolicyContext, levels: FloatArray) -> None:
+        self.context = context
+        self.levels = levels
+        self.review_days = context.sailing_aligned_order_days()
+
+    def reset(self, n_episodes: int) -> None:
+        """Stateless; nothing to clear."""
+
+    def decide(self, observation: Observation) -> IntArray:
+        """Order the gap to the level at stages under review today, else nothing."""
+        reviewing = self.review_days[observation.day % DAYS_PER_WEEK]
+        gap = np.where(reviewing, self.levels - observation.inventory_position, 0.0)
+        return _bounded(gap, self.context)
 
 
 class ReorderPointOrderUpTo:
