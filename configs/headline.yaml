@@ -1,0 +1,19 @@
+name: headline
+seed: 2026
+output_dir: results
+chain:
+  hub_island: Gran Canaria
+  destination_island: Fuerteventura
+simulation:
+  horizon_days: 364
+  warmup_days: 56
+experiment:
+  chains: [double_insular, control]
+  demands: [seasonal, flat]
+  reliability_scales: [0.0, 1.0, 3.0]
+  policies: [base_stock, s_S, sterman, ma_order_up_to, shared_pos_order_up_to, random]
+  evaluation_seeds: 30
+  tuning:
+    seeds: 20
+    rounds: 4
+    candidates_per_coordinate: 9
