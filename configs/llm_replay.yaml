@@ -1,0 +1,24 @@
+name: llm_replay
+seed: 2026
+output_dir: results
+chain:
+  hub_island: Gran Canaria
+  destination_island: Fuerteventura
+simulation:
+  horizon_days: 2
+  warmup_days: 0
+experiment:
+  chains: [control]
+  demands: [seasonal]
+  reliability_scales: [1.0]
+  policies: [llm_local]
+  evaluation_seeds: 1
+  llm_evaluation_seeds: 1
+  tuning:
+    seeds: 5
+    rounds: 2
+    candidates_per_coordinate: 5
+llm:
+  backend: openai_compatible
+  cache_mode: replay
+  cache_path: data/llm_cache/llm_replay.jsonl
