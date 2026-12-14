@@ -1,0 +1,116 @@
+name: order_cost_50
+seed: 2026
+output_dir: results/order_cost_sensitivity
+chain:
+  hub_island: Gran Canaria
+  destination_island: Fuerteventura
+routes:
+  mainland:
+    sailing_weekdays:
+    - 1
+    - 5
+    transit_days: 2
+    order_delay_days: 1
+    cancellation_probability: 0.02
+    delay_probability: 0.1
+    max_delay_days: 2
+  inter_island:
+    sailing_weekdays:
+    - 0
+    - 1
+    - 2
+    - 3
+    - 4
+    - 5
+    - 6
+    transit_days: 1
+    order_delay_days: 1
+    cancellation_probability: 0.04
+    delay_probability: 0.1
+    max_delay_days: 1
+  local_truck:
+    sailing_weekdays:
+    - 0
+    - 1
+    - 2
+    - 3
+    - 4
+    - 5
+    - 6
+    transit_days: 1
+    order_delay_days: 1
+    cancellation_probability: 0.0
+    delay_probability: 0.0
+    max_delay_days: 1
+  land_trunk:
+    sailing_weekdays:
+    - 0
+    - 1
+    - 2
+    - 3
+    - 4
+    - 5
+    - 6
+    transit_days: 1
+    order_delay_days: 1
+    cancellation_probability: 0.0
+    delay_probability: 0.02
+    max_delay_days: 1
+costs:
+  retailer:
+    holding: 1.0
+    backorder: 9.0
+    fixed_order: 50.0
+  distributor:
+    holding: 0.8
+    backorder: 3.0
+    fixed_order: 50.0
+  hub:
+    holding: 0.6
+    backorder: 3.0
+    fixed_order: 50.0
+demand:
+  base_mean_per_day: 20.0
+  seasonality_file: data/istac_turistas_fuerteventura.csv
+simulation:
+  horizon_days: 364
+  warmup_days: 56
+  start_day_of_year: 0
+  start_weekday: 0
+  initial_cover_days: 7.0
+experiment:
+  chains:
+  - double_insular
+  - land_control
+  - control
+  demands:
+  - seasonal
+  reliability_scales:
+  - 1.0
+  policies:
+  - base_stock
+  - s_S
+  - sterman
+  - ma_order_up_to
+  - shared_pos_order_up_to
+  - random
+  evaluation_seeds: 30
+  llm_evaluation_seeds: 5
+  tuning:
+    seeds: 20
+    rounds: 4
+    candidates_per_coordinate: 9
+  max_order_units: 400
+llm:
+  backend: stub
+  model: hf.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF:Q4_K_M
+  base_url: http://localhost:11434/v1
+  runtime_version: ollama-0.40.22
+  temperature: 0.0
+  sampling_seed: 0
+  max_tokens: 48
+  timeout_seconds: 120.0
+  cache_mode: 'off'
+  cache_path: null
+  api_key_env: null
+  history_days: 7
