@@ -26,3 +26,4 @@ jobs:
       - run: uv run pytest
       - run: uv run bullwhip-bench run --config configs/smoke.yaml --output-dir "$RUNNER_TEMP/runs"
       - run: uv run bullwhip-bench analyse --run-dir "$RUNNER_TEMP/runs/smoke"
+      - run: uv run bullwhip-bench run --config configs/llm_replay.yaml --output-dir "$RUNNER_TEMP/runs"
