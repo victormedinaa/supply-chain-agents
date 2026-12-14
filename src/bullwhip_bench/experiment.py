@@ -266,7 +266,7 @@ def _tuning_columns(result: TuningResult) -> dict[str, object]:
 
 EPISODES_FILENAME = "episodes.csv"
 TUNING_FILENAME = "tuning.csv"
-TRAJECTORIES_FILENAME = "trajectories.csv"
+TRAJECTORIES_FILENAME = "trajectories.csv.gz"
 
 
 def write_tables(tables: ExperimentTables, run_dir: Path) -> None:
@@ -274,4 +274,8 @@ def write_tables(tables: ExperimentTables, run_dir: Path) -> None:
     run_dir.mkdir(parents=True, exist_ok=True)
     tables.episodes.to_csv(run_dir / EPISODES_FILENAME, index=False)
     tables.tuning.to_csv(run_dir / TUNING_FILENAME, index=False)
-    tables.trajectories.to_csv(run_dir / TRAJECTORIES_FILENAME, index=False)
+    tables.trajectories.to_csv(
+        run_dir / TRAJECTORIES_FILENAME,
+        index=False,
+        compression={"method": "gzip", "mtime": 0},
+    )
