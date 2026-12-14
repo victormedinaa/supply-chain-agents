@@ -42,6 +42,20 @@ routes:
     cancellation_probability: 0.0
     delay_probability: 0.0
     max_delay_days: 1
+  land_trunk:
+    sailing_weekdays:
+    - 0
+    - 1
+    - 2
+    - 3
+    - 4
+    - 5
+    - 6
+    transit_days: 1
+    order_delay_days: 1
+    cancellation_probability: 0.0
+    delay_probability: 0.02
+    max_delay_days: 1
 costs:
   retailer:
     holding: 1.0
@@ -82,7 +96,7 @@ experiment:
   max_order_units: 400
 llm:
   backend: openai_compatible
-  model: hf.co/Qwen/Qwen2.5-3B-Instruct-GGUF:Q4_K_M
+  model: hf.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF:Q4_K_M
   base_url: http://localhost:11434/v1
   runtime_version: ollama-0.40.22
   temperature: 0.0
