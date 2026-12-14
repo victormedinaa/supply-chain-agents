@@ -16,7 +16,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from bullwhip_bench.chain import Role, build_chain
+from bullwhip_bench.chain import ChainSpec, Role, build_chain
 from bullwhip_bench.config import ChainKind, DemandKind, RunConfig
 from bullwhip_bench.demand import DAYS_PER_YEAR, daily_means, monthly_index, read_monthly_series
 from bullwhip_bench.llm.chat import ChatModel
@@ -106,19 +106,9 @@ class CellRunner:
         self.config = config
         self.cell = cell
         self.chat = chat
-        sim = config.simulation
-        n_days = sim.warmup_days + sim.horizon_days
-        first_day = (sim.start_day_of_year - sim.warmup_days) % DAYS_PER_YEAR
-        chain = build_chain(cell.chain, config.routes, config.costs, cell.reliability)
-        means = daily_means(cell.demand, index, config.demand.base_mean_per_day, first_day, n_days)
-        self.context = PolicyContext(
-            chain=chain,
-            mean_demand=config.demand.base_mean_per_day,
-            max_order=config.experiment.max_order_units,
-            seed=config.seed,
-            start_weekday=sim.start_weekday,
-        )
-        start = initial_on_hand(self.context, sim.initial_cover_days)
+        self.context = _policy_context(config, cell)
+        means = _cell_daily_means(config, cell, index)
+        start = initial_on_hand(self.context, config.simulation.initial_cover_days)
         grid = config.experiment
         self.tuning_bench = self._bench(Purpose.TUNING, grid.tuning.seeds, means, start)
         self.evaluation_bench = self._bench(
@@ -140,9 +130,10 @@ class CellRunner:
             policy, bench = self._policy(name)
             trajectory, metrics = bench.simulate(policy)
             usage = policy.usage if isinstance(policy, LLMPolicy) else None
-            episodes += self._episode_rows(name, metrics, usage)
+            labels = {**self.cell.labels(), "policy": name}
+            episodes += _episode_rows(labels, self.context.chain, metrics, usage)
             if self._records_trajectory():
-                trajectories.append(self._trajectory_frame(name, trajectory))
+                trajectories.append(_trajectory_frame(labels, self.context.chain, trajectory))
         tuning_rows = [
             {**self.cell.labels(), "policy": name, **_tuning_columns(result)}
             for name, result in self.tuned.items()
@@ -175,16 +166,8 @@ class CellRunner:
         bench = self.evaluation_bench.first(n_episodes)
         levels = np.tile(self._tuned(FALLBACK_POLICY).parameters, (n_episodes, 1))
         fallback = REGISTRY[FALLBACK_POLICY].build(self.context, levels)
-        setup = AgentSetup(
-            settings=self.config.llm,
-            regime=regime,
-            geography=Geography(
-                self.config.chain.hub_island.value, self.config.chain.destination_island.value
-            ),
-            start_weekday=self.config.simulation.start_weekday,
-        )
-        policy = LLMPolicy(self.context, self.chat, setup, fallback)
-        return policy, bench
+        setup = _agent_setup(self.config, regime)
+        return LLMPolicy(self.context, self.chat, setup, fallback), bench
 
     def _records_trajectory(self) -> bool:
         return (
@@ -192,53 +175,86 @@ class CellRunner:
             and self.cell.reliability == TRAJECTORY_RELIABILITY
         )
 
-    def _episode_rows(
-        self, name: str, metrics: BatchMetrics, usage: LLMUsage | None
-    ) -> list[dict[str, object]]:
-        roles = self.context.chain.roles
-        order_fees = metrics.orders_placed @ self.context.chain.fixed_order
-        rows = []
-        for episode in range(len(metrics.total_cost)):
-            row: dict[str, object] = {
-                **self.cell.labels(),
-                "policy": name,
-                "seed_index": episode,
-                "total_cost": float(metrics.total_cost[episode]),
-                "order_fees": float(order_fees[episode]),
-                "fill_rate": float(metrics.fill_rate[episode]),
-                "retailer_stockout_days": int(metrics.stockout_days[episode, 0]),
-            }
-            for role in Role:
-                present = role in roles
-                stage = roles.index(role) if present else -1
-                row[f"bullwhip_{role.value}"] = (
-                    float(metrics.bullwhip[episode, stage]) if present else np.nan
-                )
-                row[f"stockout_days_{role.value}"] = (
-                    int(metrics.stockout_days[episode, stage]) if present else np.nan
-                )
-            row.update(_usage_columns(usage, episode))
-            rows.append(row)
-        return rows
 
-    def _trajectory_frame(self, name: str, trajectory: Trajectory) -> pd.DataFrame:
-        frames = []
-        for stage, role in enumerate(self.context.chain.roles):
-            frames.append(
-                pd.DataFrame(
-                    {
-                        **self.cell.labels(),
-                        "policy": name,
-                        "role": role.value,
-                        "day": np.arange(trajectory.demand.shape[1]),
-                        "retail_demand": trajectory.demand[0],
-                        "order": trajectory.orders[0, stage],
-                        "on_hand": trajectory.on_hand[0, stage],
-                        "backlog": trajectory.backlog[0, stage],
-                    }
-                )
-            )
-        return pd.concat(frames, ignore_index=True)
+def _policy_context(config: RunConfig, cell: Cell) -> PolicyContext:
+    return PolicyContext(
+        chain=build_chain(cell.chain, config.routes, config.costs, cell.reliability),
+        mean_demand=config.demand.base_mean_per_day,
+        max_order=config.experiment.max_order_units,
+        seed=config.seed,
+        start_weekday=config.simulation.start_weekday,
+    )
+
+
+def _cell_daily_means(config: RunConfig, cell: Cell, index: np.ndarray) -> np.ndarray:
+    sim = config.simulation
+    n_days = sim.warmup_days + sim.horizon_days
+    first_day = (sim.start_day_of_year - sim.warmup_days) % DAYS_PER_YEAR
+    return daily_means(cell.demand, index, config.demand.base_mean_per_day, first_day, n_days)
+
+
+def _agent_setup(config: RunConfig, regime: InformationRegime) -> AgentSetup:
+    return AgentSetup(
+        settings=config.llm,
+        regime=regime,
+        geography=Geography(config.chain.hub_island.value, config.chain.destination_island.value),
+        start_weekday=config.simulation.start_weekday,
+    )
+
+
+def _episode_rows(
+    labels: dict[str, object], chain: ChainSpec, metrics: BatchMetrics, usage: LLMUsage | None
+) -> list[dict[str, object]]:
+    order_fees = metrics.orders_placed @ chain.fixed_order
+    return [
+        {
+            **labels,
+            "seed_index": episode,
+            "total_cost": float(metrics.total_cost[episode]),
+            "order_fees": float(order_fees[episode]),
+            "fill_rate": float(metrics.fill_rate[episode]),
+            "retailer_stockout_days": int(metrics.stockout_days[episode, 0]),
+            **_stage_columns(chain.roles, metrics, episode),
+            **_usage_columns(usage, episode),
+        }
+        for episode in range(len(metrics.total_cost))
+    ]
+
+
+def _stage_columns(
+    roles: tuple[Role, ...], metrics: BatchMetrics, episode: int
+) -> dict[str, object]:
+    columns: dict[str, object] = {}
+    for role in Role:
+        present = role in roles
+        stage = roles.index(role) if present else -1
+        columns[f"bullwhip_{role.value}"] = (
+            float(metrics.bullwhip[episode, stage]) if present else np.nan
+        )
+        columns[f"stockout_days_{role.value}"] = (
+            int(metrics.stockout_days[episode, stage]) if present else np.nan
+        )
+    return columns
+
+
+def _trajectory_frame(
+    labels: dict[str, object], chain: ChainSpec, trajectory: Trajectory
+) -> pd.DataFrame:
+    frames = [
+        pd.DataFrame(
+            {
+                **labels,
+                "role": role.value,
+                "day": np.arange(trajectory.demand.shape[1]),
+                "retail_demand": trajectory.demand[0],
+                "order": trajectory.orders[0, stage],
+                "on_hand": trajectory.on_hand[0, stage],
+                "backlog": trajectory.backlog[0, stage],
+            }
+        )
+        for stage, role in enumerate(chain.roles)
+    ]
+    return pd.concat(frames, ignore_index=True)
 
 
 def _usage_columns(usage: LLMUsage | None, episode: int) -> dict[str, object]:
