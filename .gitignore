@@ -17,3 +17,4 @@ runs/
 .idea/
 .vscode/
 .DS_Store
+results/**/trajectories.csv
