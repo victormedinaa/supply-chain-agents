@@ -25,7 +25,7 @@ def test_smoke_run_writes_tables_and_record(smoke_config_path: Path, tmp_path: P
     assert set(episodes["chain"]) == {"double_insular", "control"}
     llm = episodes[episodes["policy"] == "llm_local"]
     assert (llm["decisions"] > 0).all()
-    assert len(pd.read_csv(run_dir / "trajectories.csv")) > 0
+    assert len(pd.read_csv(run_dir / "trajectories.csv.gz")) > 0
 
 
 def test_external_policy_runs_through_the_cli(smoke_config_path: Path, tmp_path: Path) -> None:

@@ -61,7 +61,7 @@ def build_parser() -> argparse.ArgumentParser:
         description=(
             "Run the experiment grid of a YAML config and write config.yaml, run.json "
             "(git SHA, seed, package versions), episodes.csv, tuning.csv and "
-            "trajectories.csv to OUTPUT_DIR/NAME."
+            "trajectories.csv.gz to OUTPUT_DIR/NAME."
         ),
     )
     _add_run_options(run)
