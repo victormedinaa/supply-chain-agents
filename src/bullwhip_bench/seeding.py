@@ -26,6 +26,7 @@ class Stream(IntEnum):
     MAINLAND = 2
     INTER_ISLAND = 3
     LOCAL_TRUCK = 4
+    LAND_TRUNK = 5
 
 
 @dataclass(frozen=True)

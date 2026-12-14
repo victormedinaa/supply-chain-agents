@@ -192,9 +192,7 @@ def _stage_name(role: Role, geography: Geography, retail_island: str) -> str:
 
 def _brief(context: PolicyContext, geography: Geography, stage: int) -> StageBrief:
     chain = context.chain
-    retail_island = (
-        geography.retail_island if Role.DISTRIBUTOR in chain.roles else geography.hub_island
-    )
+    retail_island = geography.retail_island if chain.crosses_islands else geography.hub_island
     upstream = stage + 1
     supplier = (
         _stage_name(chain.roles[upstream], geography, retail_island)

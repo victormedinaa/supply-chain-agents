@@ -36,12 +36,16 @@ class ChainKind(StrEnum):
     """Topology of the serial chain.
 
     ``double_insular``: mainland supplier, hub, distributor on the destination
-    island, retailer. ``control``: the same chain with the retailer served by
-    truck straight from the hub, so there is no inter-island leg.
+    island, retailer. ``control``: the single-insular chain, with the retailer
+    served by truck straight from the hub, so there is neither an inter-island
+    leg nor a distributor. ``land_control``: the stage-matched control, with the
+    same three stages as ``double_insular`` but a land leg from the hub to the
+    distributor in place of the inter-island sailing.
     """
 
     DOUBLE_INSULAR = "double_insular"
     CONTROL = "control"
+    LAND_CONTROL = "land_control"
 
 
 class DemandKind(StrEnum):
@@ -98,7 +102,12 @@ class RouteConfig(Frozen):
 
 
 class RoutesConfig(Frozen):
-    """The three legs. Defaults are assumed values, see ``docs/decisions.md``."""
+    """The four legs. Defaults are assumed values, see ``docs/decisions.md``.
+
+    ``land_trunk`` exists only in the stage-matched land control: a daily truck
+    from the hub to a distributor on the hub island, 1 day in transit, never
+    cancelled and 2 % of trips 1 day late (all assumed).
+    """
 
     mainland: RouteConfig = RouteConfig(
         sailing_weekdays=(1, 5),
@@ -115,6 +124,13 @@ class RoutesConfig(Frozen):
         max_delay_days=1,
     )
     local_truck: RouteConfig = RouteConfig(sailing_weekdays=MONDAY_TO_SUNDAY, transit_days=1)
+    land_trunk: RouteConfig = RouteConfig(
+        sailing_weekdays=MONDAY_TO_SUNDAY,
+        transit_days=1,
+        cancellation_probability=0.0,
+        delay_probability=0.02,
+        max_delay_days=1,
+    )
 
 
 class EchelonCost(Frozen):
@@ -126,7 +142,11 @@ class EchelonCost(Frozen):
 
 
 class CostsConfig(Frozen):
-    """Per-role costs. Only roles present in the chain are used."""
+    """Per-role costs. Only roles present in the chain are used.
+
+    The distributor of the land control uses the same ``distributor`` costs as
+    the double-insular distributor, so the two chains differ only in the leg.
+    """
 
     retailer: EchelonCost = EchelonCost(holding=1.0, backorder=9.0, fixed_order=10.0)
     distributor: EchelonCost = EchelonCost(holding=0.8, backorder=3.0, fixed_order=10.0)

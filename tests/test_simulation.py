@@ -4,7 +4,7 @@ from builders import fixed_scenario, single_stage_chain
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from bullwhip_bench.chain import build_chain
+from bullwhip_bench.chain import Route, build_chain
 from bullwhip_bench.config import ChainKind, CostsConfig, DemandKind, RouteConfig, RoutesConfig
 from bullwhip_bench.demand import daily_means
 from bullwhip_bench.metrics import compute_metrics
@@ -15,14 +15,20 @@ from bullwhip_bench.simulation import OrderShapeError, SerialChainEnv
 N_DAYS = 60
 
 
-def double_insular_env(
-    n_episodes: int, n_days: int, seed: int, scale: float = 1.0
+def chain_env(
+    kind: ChainKind, n_episodes: int, n_days: int, seed: int, scale: float = 1.0
 ) -> SerialChainEnv:
-    chain = build_chain(ChainKind.DOUBLE_INSULAR, RoutesConfig(), CostsConfig(), scale)
+    chain = build_chain(kind, RoutesConfig(), CostsConfig(), scale)
     means = daily_means(DemandKind.FLAT, np.ones(12), 20.0, 0, n_days)
     keys = episode_keys(seed, Purpose.EVALUATION, n_episodes)
     scenario = draw_scenario(chain, keys, means, start_weekday=0)
     return SerialChainEnv(chain, scenario, np.full(chain.n_stages, 100))
+
+
+def double_insular_env(
+    n_episodes: int, n_days: int, seed: int, scale: float = 1.0
+) -> SerialChainEnv:
+    return chain_env(ChainKind.DOUBLE_INSULAR, n_episodes, n_days, seed, scale)
 
 
 @settings(max_examples=40, deadline=None)
@@ -75,11 +81,61 @@ def test_chains_share_demand_and_mainland_draws() -> None:
         for kind in ChainKind
     }
     double, control = scenarios[ChainKind.DOUBLE_INSULAR], scenarios[ChainKind.CONTROL]
+    land = scenarios[ChainKind.LAND_CONTROL]
 
-    np.testing.assert_array_equal(double.demand, control.demand)
-    np.testing.assert_array_equal(double.cancelled[:, -1], control.cancelled[:, -1])
-    np.testing.assert_array_equal(double.delay_days[:, -1], control.delay_days[:, -1])
+    for other in (control, land):
+        np.testing.assert_array_equal(double.demand, other.demand)
+        np.testing.assert_array_equal(double.cancelled[:, -1], other.cancelled[:, -1])
+        np.testing.assert_array_equal(double.delay_days[:, -1], other.delay_days[:, -1])
+        np.testing.assert_array_equal(double.delay_days[:, 0], other.delay_days[:, 0])
     assert double.cancelled[:, 1].any()
+    assert not land.cancelled[:, 1].any()
+
+
+def test_land_control_matches_the_double_insular_stages() -> None:
+    routes, costs = RoutesConfig(), CostsConfig()
+    double = build_chain(ChainKind.DOUBLE_INSULAR, routes, costs, 1.0)
+    land = build_chain(ChainKind.LAND_CONTROL, routes, costs, 1.0)
+    env = chain_env(ChainKind.LAND_CONTROL, n_episodes=2, n_days=N_DAYS, seed=1)
+
+    assert land.roles == double.roles
+    assert [link.route for link in land.links] == [
+        Route.LOCAL_TRUCK,
+        Route.LAND_TRUNK,
+        Route.MAINLAND,
+    ]
+    np.testing.assert_array_equal(land.holding, double.holding)
+    np.testing.assert_array_equal(land.fixed_order, double.fixed_order)
+    assert land.crosses_islands is False
+    assert double.crosses_islands is True
+    assert env.scenario.cancelled.shape == (2, 3, N_DAYS)
+    observation, _ = env.reset()
+    assert observation.on_hand.shape == (2, 3)
+
+
+def test_land_leg_delivers_after_its_configured_lead_time() -> None:
+    chain = build_chain(ChainKind.LAND_CONTROL, RoutesConfig(), CostsConfig(), 0.0)
+    n_days = 10
+    scenario = fixed_scenario(np.zeros((1, n_days)), np.ones((chain.n_stages, n_days)))
+    env = SerialChainEnv(chain, scenario, np.array([0, 0, 50]))
+    env.reset()
+    distributor_on_hand = []
+    for day in range(n_days - 1):
+        orders = np.array([[0, 10 if day == 0 else 0, 0]])
+        observation, *_ = env.step(orders)
+        distributor_on_hand.append(int(observation.on_hand[0, 1]))
+
+    first_stocked_day = 1 + next(i for i, units in enumerate(distributor_on_hand) if units > 0)
+    assert first_stocked_day == chain.lead_time_days(1) == 2
+
+
+def test_land_control_is_deterministic_under_a_seed() -> None:
+    first, second = (chain_env(ChainKind.LAND_CONTROL, 2, N_DAYS, seed=8) for _ in range(2))
+    rollout_pass_through(first)
+    rollout_pass_through(second)
+
+    np.testing.assert_array_equal(first.trajectory.orders, second.trajectory.orders)
+    np.testing.assert_array_equal(first.trajectory.on_hand, second.trajectory.on_hand)
 
 
 def rollout_pass_through(env: SerialChainEnv) -> None:

@@ -32,6 +32,7 @@ class Route(StrEnum):
     MAINLAND = "mainland"
     INTER_ISLAND = "inter_island"
     LOCAL_TRUCK = "local_truck"
+    LAND_TRUNK = "land_trunk"
 
     @property
     def stream(self) -> Stream:
@@ -43,6 +44,7 @@ _ROUTE_STREAMS = {
     Route.MAINLAND: Stream.MAINLAND,
     Route.INTER_ISLAND: Stream.INTER_ISLAND,
     Route.LOCAL_TRUCK: Stream.LOCAL_TRUCK,
+    Route.LAND_TRUNK: Stream.LAND_TRUNK,
 }
 
 _TOPOLOGY: dict[ChainKind, tuple[tuple[Role, Route], ...]] = {
@@ -53,6 +55,11 @@ _TOPOLOGY: dict[ChainKind, tuple[tuple[Role, Route], ...]] = {
     ),
     ChainKind.CONTROL: (
         (Role.RETAILER, Route.LOCAL_TRUCK),
+        (Role.HUB, Route.MAINLAND),
+    ),
+    ChainKind.LAND_CONTROL: (
+        (Role.RETAILER, Route.LOCAL_TRUCK),
+        (Role.DISTRIBUTOR, Route.LAND_TRUNK),
         (Role.HUB, Route.MAINLAND),
     ),
 }
@@ -78,6 +85,11 @@ class ChainSpec:
     holding: FloatArray
     backorder: FloatArray
     fixed_order: FloatArray
+
+    @property
+    def crosses_islands(self) -> bool:
+        """Whether goods take an inter-island sailing before reaching the retailer."""
+        return any(link.route is Route.INTER_ISLAND for link in self.links)
 
     @property
     def n_stages(self) -> int:
