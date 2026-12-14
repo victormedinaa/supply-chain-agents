@@ -29,7 +29,7 @@ def sweep_costs(fee: float) -> CostsConfig:
 def episodes_for(fee: float) -> pd.DataFrame:
     rows = []
     for chain, extra in CHAINS:
-        for policy, holding in (("base_stock", 100.0), ("s_S", 60.0 + fee)):
+        for policy, holding in (("periodic_base_stock", 100.0), ("s_S", 60.0 + fee)):
             for seed in range(6):
                 rows.append(
                     {
@@ -72,8 +72,8 @@ def test_ranking_follows_the_fixed_order_cost(tmp_path: Path) -> None:
 
     cheapest = ranking[ranking["cost_rank"] == 1]
     assert set(cheapest[cheapest["fixed_order_cost"] == 10.0]["policy"]) == {"s_S"}
-    assert set(cheapest[cheapest["fixed_order_cost"] == 50.0]["policy"]) == {"base_stock"}
-    base = ranking[(ranking["policy"] == "base_stock") & (ranking["chain"] == "control")]
+    assert set(cheapest[cheapest["fixed_order_cost"] == 50.0]["policy"]) == {"periodic_base_stock"}
+    base = ranking[(ranking["policy"] == "periodic_base_stock") & (ranking["chain"] == "control")]
     expected = 2 * 10.0 / (100.0 + 2 * 10.0 + 2.5)
     assert base["order_fee_share"].iloc[0] == pytest.approx(expected)
 

@@ -3,7 +3,7 @@
 Per cell, tunable policies are tuned on ``Purpose.TUNING`` episodes and then
 evaluated, with every other policy, on the same ``Purpose.EVALUATION``
 episodes. LLM policies run on the first ``llm_evaluation_seeds`` of those
-episodes, with tuned base-stock as their fallback.
+episodes, with tuned periodic base-stock as their fallback.
 """
 
 import itertools
@@ -37,7 +37,7 @@ LLM_POLICIES = {
     "llm_local": InformationRegime.LOCAL,
     "llm_shared_pos": InformationRegime.SHARED_POS,
 }
-FALLBACK_POLICY = "base_stock"
+FALLBACK_POLICY = "periodic_base_stock"
 TRAJECTORY_DEMAND = DemandKind.SEASONAL
 TRAJECTORY_RELIABILITY = 1.0
 

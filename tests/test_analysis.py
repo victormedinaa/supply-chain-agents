@@ -13,7 +13,7 @@ from bullwhip_bench.analysis import (
 def synthetic_episodes() -> pd.DataFrame:
     rows = []
     for chain, extra in (("double_insular", 3), ("land_control", 1), ("control", 0)):
-        for policy, cost in (("base_stock", 100.0), ("sterman", 150.0)):
+        for policy, cost in (("periodic_base_stock", 100.0), ("sterman", 150.0)):
             for seed in range(6):
                 rows.append(
                     {
@@ -48,7 +48,7 @@ def test_chain_comparison_pairs_by_seed() -> None:
 def test_contrast_means_add_up_to_the_total() -> None:
     table = chain_comparisons(synthetic_episodes(), np.random.default_rng(0))
 
-    costs = table[(table["metric"] == "total_cost") & (table["policy"] == "base_stock")]
+    costs = table[(table["metric"] == "total_cost") & (table["policy"] == "periodic_base_stock")]
     difference = (costs["mean_first"] - costs["mean_second"]).set_axis(costs["contrast"])
     assert difference["total"] == pytest.approx(difference["extra_stage"] + difference["sea_leg"])
     assert difference["total"] == pytest.approx(30.0)
@@ -63,7 +63,7 @@ def test_contrasts_without_both_chains_are_skipped() -> None:
     assert set(table["contrast"]) == {"total"}
 
 
-def test_policy_comparison_is_relative_to_base_stock() -> None:
+def test_policy_comparison_is_relative_to_the_baseline() -> None:
     table = policy_comparisons(synthetic_episodes(), np.random.default_rng(0))
 
     costs = table[table["metric"] == "total_cost"]
@@ -76,7 +76,10 @@ def test_summary_and_headline_report_means() -> None:
     summary = summarise(episodes)
     headline = headline_table(summary, chain_comparisons(episodes, np.random.default_rng(0)))
 
-    base = summary[(summary["policy"] == "base_stock") & (summary["chain"] == "control")]
+    base = summary[(summary["policy"] == "periodic_base_stock") & (summary["chain"] == "control")]
     assert base["retailer_stockout_days_mean"].item() == pytest.approx(2.5)
-    assert "| base_stock | 6 | 5.5 ± 1.9 | 3.5 ± 1.9 | 2.5 ± 1.9 |" in headline
-    assert "| base_stock | sea_leg | 6 | 2.0 | 2.0 [2.0, 2.0] | 0.031 | 1.00 | 20 |" in headline
+    assert "| periodic_base_stock | 6 | 5.5 ± 1.9 | 3.5 ± 1.9 | 2.5 ± 1.9 |" in headline
+    sea_leg_row = (
+        "| periodic_base_stock | sea_leg | 6 | 2.0 | 2.0 [2.0, 2.0] | 0.031 | 1.00 | 20 |"
+    )
+    assert sea_leg_row in headline

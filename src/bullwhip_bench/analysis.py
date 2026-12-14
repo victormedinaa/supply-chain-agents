@@ -41,7 +41,7 @@ SUMMARY_METRICS = (
     "fallbacks",
     "mean_latency_seconds",
 )
-BASELINE_POLICY = "base_stock"
+BASELINE_POLICY = "periodic_base_stock"
 HEADLINE_DEMAND = DemandKind.SEASONAL.value
 HEADLINE_RELIABILITY = 1.0
 MIN_PAIRS = 2
@@ -108,7 +108,7 @@ def chain_comparisons(episodes: pd.DataFrame, rng: np.random.Generator) -> pd.Da
 
 
 def policy_comparisons(episodes: pd.DataFrame, rng: np.random.Generator) -> pd.DataFrame:
-    """Each policy minus tuned base-stock, paired by seed, within each cell."""
+    """Each policy minus tuned periodic base-stock, paired by seed, within each cell."""
     rows = []
     for (chain, demand, scale), group in episodes.groupby(
         ["chain", "demand", "reliability_scale"]
