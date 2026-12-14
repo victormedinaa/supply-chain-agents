@@ -1,0 +1,23 @@
+name: order_cost_25
+seed: 2026
+output_dir: results/order_cost_sensitivity
+chain:
+  hub_island: Gran Canaria
+  destination_island: Fuerteventura
+costs:
+  retailer: {holding: 1.0, backorder: 9.0, fixed_order: 25}
+  distributor: {holding: 0.8, backorder: 3.0, fixed_order: 25}
+  hub: {holding: 0.6, backorder: 3.0, fixed_order: 25}
+simulation:
+  horizon_days: 364
+  warmup_days: 56
+experiment:
+  chains: [double_insular, land_control, control]
+  demands: [seasonal]
+  reliability_scales: [1.0]
+  policies: [base_stock, s_S, sterman, ma_order_up_to, shared_pos_order_up_to, random]
+  evaluation_seeds: 30
+  tuning:
+    seeds: 20
+    rounds: 4
+    candidates_per_coordinate: 9
