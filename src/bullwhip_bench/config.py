@@ -128,9 +128,9 @@ class EchelonCost(Frozen):
 class CostsConfig(Frozen):
     """Per-role costs. Only roles present in the chain are used."""
 
-    retailer: EchelonCost = EchelonCost(holding=1.0, backorder=9.0, fixed_order=50.0)
-    distributor: EchelonCost = EchelonCost(holding=0.8, backorder=3.0, fixed_order=50.0)
-    hub: EchelonCost = EchelonCost(holding=0.6, backorder=3.0, fixed_order=50.0)
+    retailer: EchelonCost = EchelonCost(holding=1.0, backorder=9.0, fixed_order=10.0)
+    distributor: EchelonCost = EchelonCost(holding=0.8, backorder=3.0, fixed_order=10.0)
+    hub: EchelonCost = EchelonCost(holding=0.6, backorder=3.0, fixed_order=10.0)
 
 
 class DemandConfig(Frozen):
