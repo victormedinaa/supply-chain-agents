@@ -276,7 +276,7 @@ def plot_decomposition(chains: pd.DataFrame, path: Path) -> None:
         _style(axes)
     panels[0].legend(frameon=False, fontsize=8)
     figure.suptitle(
-        "Total = extra stage + sea leg, seasonal demand, base reliability, median and 95 % CI",
+        "Chain contrasts, seasonal demand, base reliability, median paired difference and 95 % CI",
         fontsize=10,
     )
     _save(figure, path)
